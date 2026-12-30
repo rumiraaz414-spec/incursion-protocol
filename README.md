@@ -1,8 +1,8 @@
-# Incursion Protocol (Stages 1 and 2)
+# Incursion Protocol
 
 Fabric mod for Minecraft Java 1.21.11. All names and art are original.
 
-**Status: not yet compiled or play-tested.** The first build may report errors. Send the log back and they can be fixed.
+**Status: compiles on GitHub. Not yet play-tested.** If something crashes or misbehaves, send the game log.
 
 ## Get the .jar with GitHub (nothing to install)
 1. Create a free GitHub account and a new repository.
@@ -44,7 +44,7 @@ U copper ingot, D diamond, E ender pearl, O obsidian, K diamond block, F iron bl
 ## Settings
 `config/incursion.properties`: countdownMinutes, cannonReadyAfterMinutes, autoStartMinutes (0 = off), particles.
 
-## Limits of this stage
+## Limits
 * The alternate Earths differ in biomes and terrain style but share your world seed, and use vanilla mobs and structures.
 * The planet is a screen overlay placed to the south and upward, not a true 3D sky object. It shows only when you can see sky.
 * Antimatter has no processing machine yet; the cell is a crafting recipe.
