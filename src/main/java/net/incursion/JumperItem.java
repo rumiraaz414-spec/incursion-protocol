@@ -22,6 +22,10 @@ public class JumperItem extends Item {
             return InteractionResult.SUCCESS;
         }
         ItemStack stack = player.getItemInHand(hand);
+        if (level.dimension().equals(Nexus.HOLLOW)) {
+            player.displayClientMessage(Component.literal("No signal out here"), true);
+            return InteractionResult.SUCCESS;
+        }
         int selected = Math.floorMod(stack.getOrDefault(IncursionMod.TARGET, 0), Earths.ALL.size());
         IncursionState s = IncursionState.get(here.getServer());
         if (player.isShiftKeyDown()) {

@@ -49,10 +49,11 @@ public final class IncursionManager {
         IncursionState s = IncursionState.get(server);
         if (s.earth < 0) {
             BAR.removeAllPlayers();
-            if (Config.autoStartMinutes > 0 && !s.primeLost && !server.getPlayerList().getPlayers().isEmpty()) {
+            int auto = s.heartless ? 10 : Config.autoStartMinutes;
+            if (auto > 0 && !s.primeLost && !server.getPlayerList().getPlayers().isEmpty()) {
                 s.idleTicks++;
                 s.setDirty();
-                if (s.idleTicks >= Config.autoStartMinutes * MINUTE) {
+                if (s.idleTicks >= auto * MINUTE) {
                     start(server);
                 }
             }

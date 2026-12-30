@@ -445,3 +445,104 @@ lang['entity.incursion.agent'] = 'Variance Agent'
 lang['entity.incursion.null_maw'] = 'Null Maw'
 js(A + '/lang/en_us.json', lang)
 print('assets ok')
+
+# ---------- tree, statue, storyline items ----------
+animated('timeline_bough', (90, 200, 255), frames=16, frametime=3)
+js(A + '/models/block/timeline_bough.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': 'incursion:block/timeline_bough'}})
+statue = panel((120, 84, 50), (70, 46, 26))
+statue[..., :3] += (np.sin(np.arange(32) * .8 + noise(32, 5) * 6) * 18)[..., None]
+save(statue, A + '/textures/block/statue_wood.png')
+def plain(fr, to):
+    return {'from': fr, 'to': to, 'faces': {f: {'texture': '#w', 'uv': [0, 0, 16, 16]} for f in ('north', 'south', 'east', 'west', 'up', 'down')}}
+js(A + '/models/block/keeper_statue.json', {'textures': {'w': 'incursion:block/statue_wood', 'particle': 'incursion:block/statue_wood'},
+    'elements': [plain([1, 0, 1], [15, 3, 15]), plain([4, 3, 6], [7.5, 13, 10]), plain([8.5, 3, 6], [12, 13, 10]),
+                 plain([4, 13, 5], [12, 23, 11]), plain([1, 13, 6], [4, 23, 10]), plain([12, 13, 6], [15, 23, 10]),
+                 plain([4.5, 23, 4.5], [11.5, 30, 11.5])]})
+for n in ('timeline_bough', 'keeper_statue'):
+    js(f'{A}/blockstates/{n}.json', {'variants': {'': {'model': 'incursion:block/' + n}}})
+    js(f'{A}/items/{n}.json', {'model': {'type': 'minecraft:model', 'model': 'incursion:block/' + n}})
+self_drop('timeline_bough')
+
+def heart(d):
+    d.polygon([(16, 29), (4, 15), (5, 7), (11, 5), (16, 10), (21, 5), (27, 7), (28, 15)], fill=(40, 200, 170), outline=(10, 70, 70))
+    d.line([(16, 29), (16, 10)], fill=(190, 255, 235), width=2); d.line([(16, 18), (8, 9)], fill=(190, 255, 235)); d.line([(16, 16), (25, 9)], fill=(190, 255, 235))
+def token(d):
+    d.ellipse([5, 5, 26, 26], fill=(190, 140, 60), outline=(70, 45, 20)); d.ellipse([10, 10, 21, 21], fill=(60, 40, 90)); d.line([(16, 11), (16, 20)], fill=(230, 200, 255), width=2)
+def kit(d):
+    d.polygon([(16, 2), (21, 15), (29, 24), (19, 22), (16, 29), (13, 22), (3, 24), (11, 15)], fill=(160, 170, 190), outline=(40, 45, 60))
+    d.ellipse([13, 10, 18, 18], fill=(80, 220, 255))
+def dial(d):
+    d.ellipse([4, 4, 27, 27], fill=(120, 85, 45), outline=(50, 30, 15)); d.ellipse([8, 8, 23, 23], fill=(235, 220, 180))
+    d.line([(16, 16), (16, 9)], fill=(40, 25, 10), width=2); d.line([(16, 16), (21, 19)], fill=(190, 40, 30), width=2)
+def badge(d):
+    d.polygon([(16, 3), (27, 8), (25, 21), (16, 29), (7, 21), (5, 8)], fill=(215, 165, 65), outline=(80, 55, 15))
+    d.polygon([(16, 9), (19, 15), (16, 23), (13, 15)], fill=(70, 50, 30))
+def reset(d):
+    d.rectangle([9, 8, 22, 27], fill=(70, 72, 85), outline=(25, 25, 35)); d.rectangle([9, 14, 22, 20], fill=(255, 150, 30)); d.rectangle([13, 3, 18, 8], fill=(180, 180, 190))
+def scan(d):
+    d.rectangle([13, 18, 18, 29], fill=(80, 60, 40)); d.ellipse([5, 3, 26, 22], fill=(20, 45, 40), outline=(200, 160, 90), width=2)
+    d.line([(15, 12), (22, 7)], fill=(90, 255, 160), width=2); d.point([(10, 15), (11, 15), (10, 16)], fill=(255, 90, 90))
+for n, f in (('world_heart', heart), ('variant_token', token), ('ship_kit', kit), ('chrono_dial', dial),
+             ('officer_badge', badge), ('reset_charge', reset), ('temporal_scanner', scan)):
+    item(n, f)
+    js(f'{A}/models/item/{n}.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'incursion:item/{n}'}})
+    js(f'{A}/items/{n}.json', {'model': {'type': 'minecraft:model', 'model': f'incursion:item/{n}'}})
+
+# ---------- people and ship skins ----------
+def person(name, skin_tone, shirt, legs, accent, hair, eyes):
+    im = Image.new('RGBA', (64, 64), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    def cube(u, v, w, h, dp, c):
+        d.rectangle([u + dp, v, u + dp + 2 * w - 1, v + dp - 1], fill=c)
+        d.rectangle([u, v + dp, u + 2 * dp + 2 * w - 1, v + dp + h - 1], fill=c)
+    cube(0, 0, 8, 8, 8, skin_tone)
+    d.rectangle([0, 8, 31, 9], fill=hair); d.rectangle([8, 0, 15, 7], fill=hair); d.rectangle([24, 8, 31, 15], fill=hair)
+    d.point([(10, 12), (13, 12)], fill=eyes)
+    cube(16, 16, 8, 12, 4, shirt)
+    d.line([(20, 20), (27, 31)], fill=accent, width=2); d.rectangle([20, 29, 27, 31], fill=accent)
+    for u, v in ((40, 16), (32, 48)):
+        cube(u, v, 4, 12, 4, shirt); d.rectangle([u, v + 13, u + 15, v + 15], fill=accent)
+    for u, v in ((0, 16), (16, 48)):
+        cube(u, v, 4, 12, 4, legs); d.rectangle([u, v + 13, u + 15, v + 15], fill=accent)
+    im.save(path(f'{A}/textures/entity/{name}.png'))
+person('variant_verdant_204', (184, 138, 102), (46, 110, 60), (70, 52, 34), (170, 220, 90), (40, 70, 30), (90, 255, 120))
+person('variant_ashen_731', (150, 100, 75), (120, 48, 28), (38, 32, 32), (255, 150, 40), (20, 14, 12), (255, 140, 30))
+person('variant_frost_958', (220, 200, 195), (150, 190, 225), (60, 80, 120), (240, 250, 255), (225, 235, 245), (60, 180, 255))
+person('keeper', (196, 148, 112), (40, 70, 66), (26, 40, 44), (232, 190, 90), (210, 205, 190), (120, 255, 220))
+hull = panel((150, 156, 172), (80, 84, 100), True)
+ship = np.tile(hull, (4, 4, 1))
+ship[44:74, :, :3] *= .6
+ship[74:92, :, :3] = ship[74:92, :, :3] * .5 + np.array((140, 50, 40)) * .5
+ship[20:24, :, :3] = (225, 175, 30)
+ship[92:100, 76:128, :3] = (80, 225, 255)
+save(ship, A + '/textures/entity/ship.png')
+
+# ---------- new worlds ----------
+void_world('space_module', 'space', '#000008', '#04020c', 'space')
+void_world('end_module', 'times_end', '#12062e', '#2a1260', 'times_end')
+js(D + '/worldgen/configured_feature/outpost.json', {'type': 'incursion:outpost', 'config': {}})
+js(D + '/worldgen/placed_feature/outpost.json', {'feature': 'incursion:outpost', 'placement': []})
+earth('primordial', 'large_biomes', ['jungle', 'bamboo_jungle', 'swamp', 'old_growth_taiga', 'savanna'])
+
+# ---------- loot and recipes ----------
+chest('armory', [('incursion:prune_baton', 2), ('incursion:variance_pad', 2), ('incursion:antimatter_cell', 3),
+                 ('incursion:officer_badge', 3), ('incursion:reset_charge', 3), ('incursion:chrono_dial', 1),
+                 ('minecraft:iron_ingot', 6), ('minecraft:bread', 4)], 5)
+chest('outpost', [('minecraft:emerald', 6), ('minecraft:iron_ingot', 6), ('incursion:raw_antimatter', 3),
+                  ('minecraft:golden_apple', 1), ('minecraft:bread', 5)], 5)
+def drop(name, item_name):
+    js(f'{D}/loot_table/entities/{name}.json', {'type': 'minecraft:entity', 'pools': [{'rolls': 1, 'entries': [
+        {'type': 'minecraft:item', 'name': 'incursion:' + item_name}]}]})
+drop('variant', 'variant_token'); drop('keeper', 'world_heart')
+shaped('ship_kit', ['IGI', 'CDC', 'IBI'], {'I': I, 'G': G, 'C': C, 'D': 'minecraft:diamond', 'B': 'minecraft:blast_furnace'})
+shaped('chrono_dial', [' A ', 'AKA', ' C '], {'A': 'minecraft:gold_ingot', 'K': 'minecraft:clock', 'C': C})
+shaped('officer_badge', [' A ', 'AIA', ' A '], {'A': 'minecraft:gold_ingot', 'I': I})
+shaped('reset_charge', [' I ', 'RCR', ' I '], {'I': I, 'R': R, 'C': C})
+shaped('temporal_scanner', ['IGI', 'RKR', ' I '], {'I': I, 'G': G, 'R': R, 'K': 'minecraft:compass'})
+
+lang = json.load(open(A + '/lang/en_us.json'))
+for kind, names in (('block', ('timeline_bough', 'keeper_statue')), ('item', ('world_heart', 'variant_token', 'ship_kit',
+        'chrono_dial', 'officer_badge', 'reset_charge', 'temporal_scanner')), ('entity', ('ship', 'variant', 'keeper'))):
+    for n in names:
+        lang[f'{kind}.incursion.{n}'] = n.replace('_', ' ').title()
+js(A + '/lang/en_us.json', lang)
+print('stage 3 assets ok')

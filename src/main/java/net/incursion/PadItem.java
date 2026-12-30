@@ -25,8 +25,17 @@ public class PadItem extends Item {
         if (!(level instanceof ServerLevel here) || !(user instanceof ServerPlayer player)) {
             return InteractionResult.SUCCESS;
         }
-        if (level.dimension().equals(Nexus.HOLLOW) && !salvage) {
+        if (level.dimension().equals(Nexus.HOLLOW) && !salvage && Nexus.rank(player) < 2) {
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("No signal out here"), true);
+            return InteractionResult.SUCCESS;
+        }
+        if (level.dimension().equals(Nexus.HQ) && player.isShiftKeyDown()) {
+            if (Nexus.rank(player) < 1) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                        "The door to the end of time needs the rank of Field Agent"), true);
+            } else {
+                Realms.travel(player, Realms.TIMES_END, 0.5, 81, 18.5);
+            }
             return InteractionResult.SUCCESS;
         }
         ServerLevel target = level.dimension().equals(Level.OVERWORLD)

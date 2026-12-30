@@ -17,6 +17,8 @@ public class IncursionState extends SavedData {
     public int ticksLeft;
     public int idleTicks;
     public boolean primeLost;
+    /** The Keeper is dead: incursions keep coming. */
+    public boolean heartless;
     public final List<String> destroyed = new ArrayList<>();
 
     public static final Codec<IncursionState> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -24,7 +26,8 @@ public class IncursionState extends SavedData {
             Codec.INT.fieldOf("ticksLeft").forGetter(s -> s.ticksLeft),
             Codec.INT.fieldOf("idleTicks").forGetter(s -> s.idleTicks),
             Codec.BOOL.fieldOf("primeLost").forGetter(s -> s.primeLost),
-            Codec.STRING.listOf().fieldOf("destroyed").forGetter(s -> s.destroyed)
+            Codec.STRING.listOf().fieldOf("destroyed").forGetter(s -> s.destroyed),
+            Codec.BOOL.optionalFieldOf("heartless", false).forGetter(s -> s.heartless)
     ).apply(i, IncursionState::new));
 
     private static final SavedDataType<IncursionState> TYPE = new SavedDataType<>(
@@ -32,7 +35,9 @@ public class IncursionState extends SavedData {
 
     public IncursionState() {}
 
-    private IncursionState(int earth, int ticksLeft, int idleTicks, boolean primeLost, List<String> destroyed) {
+    private IncursionState(int earth, int ticksLeft, int idleTicks, boolean primeLost, List<String> destroyed,
+                           boolean heartless) {
+        this.heartless = heartless;
         this.earth = earth;
         this.ticksLeft = ticksLeft;
         this.idleTicks = idleTicks;

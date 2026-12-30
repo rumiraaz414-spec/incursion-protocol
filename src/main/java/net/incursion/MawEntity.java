@@ -46,6 +46,11 @@ public class MawEntity extends Monster {
             motion = to.normalize().scale(0.13);
             setYRot((float) (Math.atan2(-to.x, to.z) * 180 / Math.PI));
             yBodyRot = getYRot();
+            if (to.length() < 4 && prey.isSprinting() && prey instanceof net.minecraft.server.level.ServerPlayer runner) {
+                // charge straight into it and you come out the other side
+                Realms.travel(runner, Realms.TIMES_END, 0.5, 81, 18.5);
+                return;
+            }
             if (to.length() < 5 && tickCount % 20 == 0) {
                 prey.hurtServer(level, level.damageSources().mobAttack(this), 8f);
                 prey.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80));

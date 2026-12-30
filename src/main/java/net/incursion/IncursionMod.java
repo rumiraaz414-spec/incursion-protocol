@@ -79,6 +79,24 @@ public class IncursionMod implements ModInitializer {
     public static final EntityType<MawEntity> MAW = entity("null_maw",
             EntityType.Builder.of(MawEntity::new, MobCategory.MONSTER).sized(3f, 3f).clientTrackingRange(10));
 
+    public static final Block TIMELINE_BOUGH = block("timeline_bough", Block::new, decor(15));
+    public static final Block KEEPER_STATUE = block("keeper_statue", StatueBlock::new,
+            BlockBehaviour.Properties.of().strength(-1f, 3600000f).noOcclusion().sound(SoundType.WOOD));
+    public static final Item WORLD_HEART = item("world_heart", Item::new, new Item.Properties().stacksTo(1).fireResistant());
+    public static final Item VARIANT_TOKEN = item("variant_token", Item::new, new Item.Properties());
+    public static final Item SHIP_KIT = item("ship_kit", Gadgets.ShipKit::new, new Item.Properties().stacksTo(1));
+    public static final Item CHRONO_DIAL = item("chrono_dial", Gadgets.ChronoDial::new, new Item.Properties().stacksTo(1));
+    public static final Item BADGE = item("officer_badge", Gadgets.Badge::new, new Item.Properties().stacksTo(1));
+    public static final Item RESET_CHARGE = item("reset_charge", Gadgets.ResetCharge::new, new Item.Properties().stacksTo(16));
+    public static final Item SCANNER = item("temporal_scanner", Gadgets.Scanner::new, new Item.Properties().stacksTo(1));
+
+    public static final EntityType<ShipEntity> SHIP = entity("ship",
+            EntityType.Builder.of(ShipEntity::new, MobCategory.MISC).sized(2.5f, 1f).clientTrackingRange(10));
+    public static final EntityType<VariantEntity> VARIANT = entity("variant",
+            EntityType.Builder.of(VariantEntity::new, MobCategory.MONSTER).sized(0.6f, 1.95f));
+    public static final EntityType<KeeperEntity> KEEPER = entity("keeper",
+            EntityType.Builder.of(KeeperEntity::new, MobCategory.MISC).sized(0.6f, 1.95f));
+
     public static final Item RAW_ANTIMATTER = item("raw_antimatter", Item::new, new Item.Properties());
     public static final Item ANTIMATTER_CELL = item("antimatter_cell", Item::new, new Item.Properties().stacksTo(16));
     public static final Item DETONATOR = item("detonator", DetonatorItem::new, new Item.Properties().stacksTo(1));
@@ -131,6 +149,15 @@ public class IncursionMod implements ModInitializer {
         FabricDefaultAttributeRegistry.register(MAW, MawEntity.attributes());
         Registry.register(BuiltInRegistries.FEATURE, id("headquarters"), new HqFeature());
         Registry.register(BuiltInRegistries.FEATURE, id("ruins"), new RuinFeature());
+        FabricDefaultAttributeRegistry.register(SHIP, net.minecraft.world.entity.Mob.createMobAttributes()
+                .add(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 60));
+        FabricDefaultAttributeRegistry.register(VARIANT, VariantEntity.attributes());
+        FabricDefaultAttributeRegistry.register(KEEPER, KeeperEntity.attributes());
+        Registry.register(BuiltInRegistries.FEATURE, id("space"), new SpaceFeature());
+        Registry.register(BuiltInRegistries.FEATURE, id("times_end"), new TimesEndFeature());
+        Registry.register(BuiltInRegistries.FEATURE, id("outpost"), new OutpostFeature());
+        BiomeModifications.addFeature(BiomeSelectors.foundInOverworld(), GenerationStep.Decoration.SURFACE_STRUCTURES,
+                ResourceKey.create(Registries.PLACED_FEATURE, id("outpost")));
         ServerLivingEntityEvents.AFTER_DEATH.register(Nexus::onDeath);
         ServerTickEvents.END_SERVER_TICK.register(Nexus::tick);
         PayloadTypeRegistry.playS2C().register(SyncPayload.TYPE, SyncPayload.CODEC);

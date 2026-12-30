@@ -29,8 +29,8 @@ jobs:
         with:
           name: incursion-protocol-jar
           path: build/libs/*.jar
-      - name: Save the error log to the build-log branch
-        if: failure()
+      - name: Save the build log to the build-log branch
+        if: always()
         run: |
           cp build.log /tmp/build.log
           git config user.name build-bot
@@ -38,5 +38,5 @@ jobs:
           git checkout -B build-log
           cp /tmp/build.log build.log
           git add -f build.log
-          git commit -m "Build log"
+          git commit -m "Build ${{ job.status }} for ${{ github.sha }}"
           git push -f origin build-log

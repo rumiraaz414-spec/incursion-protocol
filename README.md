@@ -65,6 +65,17 @@ U copper ingot, D diamond, E ender pearl, O obsidian, K diamond block, F iron bl
 | Variance Pad (G glass, C cell, A gold, E eye of ender, R redstone) | G C G | A E A | A R A |
 | Prune Baton (C cell, I iron, Z blaze rod) | . . C | . I . | Z . . |
 
-## Not built yet
-Alternate Earth civilizations and player variants, flyable ships and space, historical eras,
-officer ranks, the citadel, the great tree and the heart storyline.
+## Ships, Earths, time and the end of time
+* **Ship Kit**: place it, right-click to board. Look to steer, W/S thrust and brake, A/D strafe, space up, sprint down, sneak to leave. Climb past height 400 to reach space, then fly into a planet.
+* Each alternate Earth has its own outposts and variants of you. An emerald turns a variant into an ally; defeated ones drop tokens.
+* **Chrono Dial**: travel to the primordial age. Any kill there is a nexus event.
+* **Officer Badge**: enlist at headquarters, then use it with tokens in your other hand to rank up.
+* **End of time**: sneak and use the Variance Pad at headquarters (Field Agent), or sprint into the Null Maw.
+* Cross the bridge to the World Tree. Killing the Keeper drops the World Heart and incursions come every 10 minutes. Use the heart on his statue to restore everything.
+* Also: Reset Charge and Temporal Scanner.
+
+Recipes for these are visible in the game files under `data/incursion/recipe`.
+
+## Simpler than the original script, or missing
+TemPad-style menu screen, TVA-style uniforms (armor), antimatter processing machine, interrogation and
+security-checkpoint rooms, custom planet generation per Earth, cinematic animations.

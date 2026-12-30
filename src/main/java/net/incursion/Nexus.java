@@ -37,10 +37,16 @@ public class Nexus extends SavedData {
     private final Map<String, Integer> wanted = new HashMap<>();
     private final Map<String, Integer> arrests = new HashMap<>();
 
+    /** Present once enlisted; the value counts variants reported. */
+    private final Map<String, Integer> service = new HashMap<>();
+    private static final String[] RANKS = {"Recruit", "Field Agent", "Warden", "Magistrate"};
+    private static final int[] NEEDED = {0, 3, 8, 15};
+
     public static final Codec<Nexus> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.unboundedMap(Codec.STRING, Codec.INT).fieldOf("kills").forGetter(n -> n.kills),
             Codec.unboundedMap(Codec.STRING, Codec.INT).fieldOf("wanted").forGetter(n -> n.wanted),
-            Codec.unboundedMap(Codec.STRING, Codec.INT).fieldOf("arrests").forGetter(n -> n.arrests)
+            Codec.unboundedMap(Codec.STRING, Codec.INT).fieldOf("arrests").forGetter(n -> n.arrests),
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("service", Map.of()).forGetter(n -> n.service)
     ).apply(i, Nexus::new));
 
     private static final SavedDataType<Nexus> TYPE = new SavedDataType<>(
@@ -48,7 +54,9 @@ public class Nexus extends SavedData {
 
     public Nexus() {}
 
-    private Nexus(Map<String, Integer> kills, Map<String, Integer> wanted, Map<String, Integer> arrests) {
+    private Nexus(Map<String, Integer> kills, Map<String, Integer> wanted, Map<String, Integer> arrests,
+                  Map<String, Integer> service) {
+        this.service.putAll(service);
         this.kills.putAll(kills);
         this.wanted.putAll(wanted);
         this.arrests.putAll(arrests);
@@ -62,6 +70,38 @@ public class Nexus extends SavedData {
         return get(p.level().getServer()).wanted.containsKey(p.getStringUUID());
     }
 
+    private static int rankOf(int points) {
+        int rank = 0;
+        for (int i = 0; i < NEEDED.length; i++) {
+            if (points >= NEEDED[i]) rank = i;
+        }
+        return rank;
+    }
+
+    /** -1 for civilians, otherwise 0 (Recruit) to 3 (Magistrate). */
+    public static int rank(ServerPlayer p) {
+        Integer points = get(p.level().getServer()).service.get(p.getStringUUID());
+        return points == null ? -1 : rankOf(points);
+    }
+
+    /** Enlists, or records a report. Returns the message to show. */
+    public static String serve(ServerPlayer p, boolean report) {
+        Nexus n = get(p.level().getServer());
+        String id = p.getStringUUID();
+        if (!n.service.containsKey(id)) {
+            if (!p.level().dimension().equals(HQ)) return "Enlist at headquarters";
+            n.service.put(id, 0);
+            n.wanted.remove(id);
+            n.setDirty();
+            return "Enlisted. Your record is cleared, Recruit.";
+        }
+        int points = n.service.merge(id, report ? 1 : 0, Integer::sum);
+        n.setDirty();
+        int rank = rankOf(points);
+        return RANKS[rank] + ", " + points + " variants reported"
+                + (rank < 3 ? ", next rank at " + NEEDED[rank + 1] : "");
+    }
+
     public static void onDeath(LivingEntity victim, DamageSource source) {
         if (!(source.getEntity() instanceof ServerPlayer p) || victim instanceof AgentEntity || p.isCreative()) {
             return;
@@ -71,7 +111,9 @@ public class Nexus extends SavedData {
         boolean boss = victim.getType() == EntityType.ENDER_DRAGON || victim.getType() == EntityType.WITHER;
         int count = n.kills.merge(id, 1, Integer::sum);
         n.setDirty();
-        if ((boss || count >= KILL_LIMIT) && !n.wanted.containsKey(id)) {
+        boolean history = victim.level().dimension().equals(Realms.PRIMORDIAL);
+        // Field Agents and above are licensed to act in the present, never in the past.
+        if ((history || boss || count >= KILL_LIMIT) && (history || rank(p) < 1) && !n.wanted.containsKey(id)) {
             n.wanted.put(id, 0);
             n.kills.put(id, 0);
             p.displayClientMessage(Component.literal("NEXUS EVENT DETECTED. Agents are coming."), false);
