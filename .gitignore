@@ -1,0 +1,6 @@
+build/
+.gradle/
+build.log
+# made by tools/gen_assets.py
+src/main/resources/assets/
+src/main/resources/data/
