@@ -1,6 +1,5 @@
 package net.incursion;
 
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -8,41 +7,51 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Runs the incursion: start, countdown, both ways to win, and defeat. */
+/** Countdown, both ways to win, and defeat. */
 public final class IncursionManager {
-    private static final int MINUTE = 20 * 60;
-    private static final ServerBossEvent BAR = new ServerBossEvent(
-            Component.literal("Incursion"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
+    private static final int MINUTE = 1200;
+    private static final ServerBossEvent BAR = new ServerBossEvent(Component.literal("Incursion"),
+            BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
 
     private IncursionManager() {}
 
     public static boolean start(MinecraftServer server) {
         IncursionState s = IncursionState.get(server);
-        if (s.earth >= 0 || s.primeLost) {
-            return false;
-        }
+        if (s.earth >= 0 || s.primeLost) return false;
         List<Integer> alive = new ArrayList<>();
-        for (int i = 0; i < Earths.ALL.size(); i++) {
-            if (!s.destroyed.contains(Earths.ALL.get(i).id())) {
-                alive.add(i);
-            }
+        for (int i = 0; i < Realms.EARTHS.size(); i++) {
+            if (!s.isDestroyed(i)) alive.add(i);
         }
-        if (alive.isEmpty()) {
-            return false;
-        }
-        s.earth = alive.get(server.overworld().getRandom().nextInt(alive.size()));
+        if (alive.isEmpty()) return false;
+        s.earth = alive.get(server.overworld().random.nextInt(alive.size()));
         s.ticksLeft = Config.countdownMinutes * MINUTE;
         s.idleTicks = 0;
         s.setDirty();
-        announce(server, "INCURSION", Earths.ALL.get(s.earth).title() + " is on a collision course");
-        everywhere(server, IncursionMod.ALARM_SOUND, 1f);
+        announce(server, "INCURSION", Realms.EARTH_NAMES[s.earth] + " is on a collision course");
+        everywhere(server, IncursionMod.ALARM.get(), 1f);
+        sync(server, s);
         return true;
+    }
+
+    public static void skip(MinecraftServer server, int minutes) {
+        IncursionState s = IncursionState.get(server);
+        if (s.earth < 0) return;
+        s.ticksLeft = Math.max(20, s.ticksLeft - minutes * MINUTE);
+        s.ticksLeft -= s.ticksLeft % 20;
+        s.setDirty();
+    }
+
+    public static String status(MinecraftServer server) {
+        IncursionState s = IncursionState.get(server);
+        if (s.earth < 0) return s.primeLost ? "Earth Prime was lost" : "No incursion";
+        return Realms.EARTH_NAMES[s.earth] + " collides in " + clock(s.ticksLeft);
     }
 
     public static void tick(MinecraftServer server) {
@@ -50,46 +59,35 @@ public final class IncursionManager {
         if (s.earth < 0) {
             BAR.removeAllPlayers();
             int auto = s.heartless ? 10 : Config.autoStartMinutes;
-            if (auto > 0 && !s.primeLost && !server.getPlayerList().getPlayers().isEmpty()) {
-                s.idleTicks++;
+            if (auto > 0 && !s.primeLost && server.getPlayerCount() > 0) {
                 s.setDirty();
-                if (s.idleTicks >= auto * MINUTE) {
-                    start(server);
-                }
+                if (++s.idleTicks >= auto * MINUTE) start(server);
             }
-            if (server.getTickCount() % 20 == 0) {
-                sync(server, s);
-            }
+            if (server.getTickCount() % 20 == 0) sync(server, s);
             return;
         }
-
-        s.ticksLeft--;
         s.setDirty();
-        if (s.ticksLeft <= 0) {
+        if (--s.ticksLeft <= 0) {
             collapse(server, s);
             return;
         }
-        if (s.ticksLeft % 20 != 0) {
-            return;
-        }
-
+        if (s.ticksLeft % 20 != 0) return;
         int total = Config.countdownMinutes * MINUTE;
         float severity = Math.max(0f, Math.min(1f, 1f - (float) s.ticksLeft / total));
-        Earths.Earth other = Earths.ALL.get(s.earth);
-        BAR.setName(Component.literal("Incursion: " + other.title() + "  " + clock(s.ticksLeft)));
-        BAR.setProgress(Math.max(0f, Math.min(1f, (float) s.ticksLeft / total)));
+        BAR.setName(Component.literal("Incursion: " + Realms.EARTH_NAMES[s.earth] + "  " + clock(s.ticksLeft)));
+        BAR.setProgress(1f - severity);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             BAR.addPlayer(p);
-            if (p.level().dimension().equals(Level.OVERWORLD) || p.level().dimension().equals(other.key())) {
+            if (p.level().dimension().equals(Level.OVERWORLD) || p.level().dimension().equals(Realms.EARTHS.get(s.earth))) {
                 Fx.rift(p, severity);
             }
         }
-        if (s.ticksLeft % (20 * (severity > 0.83f ? 10 : 60)) == 0) {
-            everywhere(server, IncursionMod.RUMBLE_SOUND, 0.8f + severity * 0.4f);
+        if (s.ticksLeft % (severity > 0.83f ? 200 : 1200) == 0) {
+            everywhere(server, IncursionMod.RUMBLE.get(), 0.8f + severity * 0.4f);
         }
         if (s.ticksLeft == (Config.countdownMinutes - Config.cannonReadyAfterMinutes) * MINUTE) {
             announce(server, "CANNON WINDOW OPEN", "World Cannons can now fire");
-            everywhere(server, IncursionMod.ALARM_SOUND, 1.3f);
+            everywhere(server, IncursionMod.ALARM.get(), 1.3f);
         }
         sync(server, s);
     }
@@ -98,61 +96,49 @@ public final class IncursionManager {
         return s.earth >= 0 && s.ticksLeft <= (Config.countdownMinutes - Config.cannonReadyAfterMinutes) * MINUTE;
     }
 
-    /** Method B: the cannon shoves the other Earth away. Both survive. */
     public static void repel(MinecraftServer server) {
         IncursionState s = IncursionState.get(server);
-        if (s.earth < 0) {
-            return;
-        }
-        String title = Earths.ALL.get(s.earth).title();
+        if (s.earth < 0) return;
+        String title = Realms.EARTH_NAMES[s.earth];
         end(server, s);
         announce(server, "INCURSION REPELLED", title + " has been pushed clear");
     }
 
-    /** Method A: the bomb destroys the other universe. */
     public static void annihilate(MinecraftServer server) {
         IncursionState s = IncursionState.get(server);
-        if (s.earth < 0) {
-            return;
-        }
-        Earths.Earth other = Earths.ALL.get(s.earth);
-        ServerLevel level = server.getLevel(other.key());
+        if (s.earth < 0) return;
+        int earth = s.earth;
+        ServerLevel level = server.getLevel(Realms.EARTHS.get(earth));
         if (level != null) {
-            for (ServerPlayer p : new ArrayList<>(level.players())) {
-                Earths.send(p, server.overworld());
-            }
+            for (ServerPlayer p : new ArrayList<>(level.players())) Realms.send(p, Level.OVERWORLD);
         }
-        s.destroyed.add(other.id());
+        s.destroyed |= 1 << earth;
         end(server, s);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            Fx.cataclysm(p.level(), p.getX(), p.getY() + 30, p.getZ());
+            Fx.cataclysm(p.serverLevel(), p.getX(), p.getY() + 30, p.getZ());
         }
-        announce(server, "UNIVERSE DESTROYED", other.title() + " is gone. Earth Prime stands.");
+        announce(server, "UNIVERSE DESTROYED", Realms.EARTH_NAMES[earth] + " is gone. Earth Prime stands.");
     }
 
-    /** Defeat. The save file is never deleted; /incursion reset undoes it. */
     private static void collapse(MinecraftServer server, IncursionState s) {
-        Earths.Earth other = Earths.ALL.get(s.earth);
-        s.destroyed.add(other.id());
+        int earth = s.earth;
+        s.destroyed |= 1 << earth;
         s.primeLost = true;
         end(server, s);
         announce(server, "TOTAL COLLISION", "Both universes are lost");
         for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) {
-            ServerLevel level = p.level();
-            if (level.dimension().equals(Level.OVERWORLD) || level.dimension().equals(other.key())) {
+            ServerLevel level = p.serverLevel();
+            if (level.dimension().equals(Level.OVERWORLD) || level.dimension().equals(Realms.EARTHS.get(earth))) {
                 Fx.cataclysm(level, p.getX(), p.getY(), p.getZ());
-                if (!p.isCreative() && !p.isSpectator()) {
-                    p.hurtServer(level, level.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
-                }
+                if (!p.isCreative() && !p.isSpectator()) p.hurt(level.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
             }
         }
     }
 
     public static void reset(MinecraftServer server) {
         IncursionState s = IncursionState.get(server);
-        s.destroyed.clear();
+        s.destroyed = 0;
         s.primeLost = false;
-        s.idleTicks = 0;
         end(server, s);
     }
 
@@ -166,17 +152,12 @@ public final class IncursionManager {
     }
 
     private static void sync(MinecraftServer server, IncursionState s) {
-        SyncPayload payload = new SyncPayload(s.earth, s.ticksLeft, Config.countdownMinutes * MINUTE, s.primeLost);
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (ServerPlayNetworking.canSend(p, SyncPayload.TYPE)) {
-                ServerPlayNetworking.send(p, payload);
-            }
-        }
+        Net.Sync msg = new Net.Sync(s.earth, s.ticksLeft, Config.countdownMinutes * MINUTE, s.primeLost);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) Net.to(p, msg);
     }
 
     public static String clock(int ticks) {
-        int seconds = ticks / 20;
-        return String.format("%d:%02d", seconds / 60, seconds % 60);
+        return String.format("%d:%02d", ticks / 20 / 60, ticks / 20 % 60);
     }
 
     private static void announce(MinecraftServer server, String title, String subtitle) {
@@ -186,9 +167,9 @@ public final class IncursionManager {
         }
     }
 
-    private static void everywhere(MinecraftServer server, net.minecraft.sounds.SoundEvent sound, float pitch) {
+    private static void everywhere(MinecraftServer server, SoundEvent sound, float pitch) {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            Fx.sound(p.level(), p.getX(), p.getY(), p.getZ(), sound, 1f, pitch);
+            Fx.sound(p.serverLevel(), p.getX(), p.getY(), p.getZ(), sound, 1f, pitch);
         }
     }
 }

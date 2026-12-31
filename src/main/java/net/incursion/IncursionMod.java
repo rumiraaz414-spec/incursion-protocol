@@ -1,221 +1,240 @@
 package net.incursion;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
-import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.core.GlobalPos;
-import net.minecraft.core.Registry;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.registries.BuiltInRegistries;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.levelgen.GenerationStep;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.Supplier;
 
-public class IncursionMod implements ModInitializer {
-    public static final String MOD_ID = "incursion";
-    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-    private static final List<Item> TAB_ITEMS = new ArrayList<>();
+@Mod(IncursionMod.ID)
+public class IncursionMod {
+    public static final String ID = "incursion";
 
-    public static final DataComponentType<GlobalPos> LINK = Registry.register(
-            BuiltInRegistries.DATA_COMPONENT_TYPE, id("link"),
-            DataComponentType.<GlobalPos>builder().persistent(GlobalPos.CODEC)
-                    .networkSynchronized(GlobalPos.STREAM_CODEC).build());
-    public static final DataComponentType<Integer> TARGET = Registry.register(
-            BuiltInRegistries.DATA_COMPONENT_TYPE, id("target"),
-            DataComponentType.<Integer>builder().persistent(com.mojang.serialization.Codec.INT)
-                    .networkSynchronized(ByteBufCodecs.VAR_INT).build());
+    private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, ID);
+    private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
+    private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ID);
+    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, ID);
+    private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(ForgeRegistries.FEATURES, ID);
+    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, ID);
+    private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
+    private static final List<RegistryObject<Item>> TAB_ITEMS = new ArrayList<>();
 
-    public static final Block ANTIMATTER_ORE = block("antimatter_ore", Block::new,
-            BlockBehaviour.Properties.of().strength(5f, 6f).requiresCorrectToolForDrops()
-                    .lightLevel(s -> 7).sound(SoundType.DEEPSLATE));
-    public static final Block BOMB = block("incursion_bomb", BombBlock::new,
-            BlockBehaviour.Properties.of().strength(2f, 1200f).noOcclusion()
-                    .lightLevel(s -> s.getValue(BombBlock.ARMED) ? 10 : 3).sound(SoundType.METAL));
-    public static final Block CANNON = block("world_cannon", CannonBlock::new,
-            BlockBehaviour.Properties.of().strength(8f, 1200f).noOcclusion()
-                    .lightLevel(s -> s.getValue(CannonBlock.CHARGE) * 3).sound(SoundType.NETHERITE_BLOCK));
+    public static final RegistryObject<Block> ANTIMATTER_ORE = block("antimatter_ore", () -> new Block(
+            BlockBehaviour.Properties.of().strength(5f, 6f).requiresCorrectToolForDrops().lightLevel(s -> 7).sound(SoundType.DEEPSLATE)));
+    public static final RegistryObject<Block> BOMB = block("incursion_bomb", () -> new Machines.Bomb(
+            BlockBehaviour.Properties.of().strength(2f, 1200f).noOcclusion().lightLevel(s -> s.getValue(Machines.Bomb.ARMED) ? 10 : 3).sound(SoundType.METAL)));
+    public static final RegistryObject<Block> CANNON = block("world_cannon", () -> new Machines.Cannon(
+            BlockBehaviour.Properties.of().strength(8f, 1200f).noOcclusion().lightLevel(s -> s.getValue(Machines.Cannon.CHARGE) * 3).sound(SoundType.NETHERITE_BLOCK)));
+    public static final RegistryObject<Block> REFINERY = block("antimatter_refinery", () -> new Machines.Refinery(
+            BlockBehaviour.Properties.of().strength(4f, 9f).noOcclusion().lightLevel(s -> 9).sound(SoundType.METAL)));
+    public static final RegistryObject<Block> TANK = block("containment_tank", () -> new Machines.Tank(
+            BlockBehaviour.Properties.of().strength(4f, 1200f).noOcclusion().lightLevel(s -> s.getValue(Machines.Tank.FILL) * 3).sound(SoundType.GLASS)));
+    public static final RegistryObject<Block> TERMINAL = block("terminal", () -> new Machines.Terminal(decor(8).noOcclusion()));
+    public static final RegistryObject<Block> STATUE = block("keeper_statue", () -> new Machines.Statue(
+            BlockBehaviour.Properties.of().strength(-1f, 3600000f).noOcclusion().sound(SoundType.WOOD)));
+    public static final RegistryObject<Block> HQ_PANEL = block("hq_panel", () -> new Block(decor(0)));
+    public static final RegistryObject<Block> HQ_FLOOR = block("hq_floor", () -> new Block(decor(0)));
+    public static final RegistryObject<Block> HQ_TRIM = block("hq_trim", () -> new Block(decor(0)));
+    public static final RegistryObject<Block> HQ_LAMP = block("hq_lamp", () -> new Block(decor(15)));
+    public static final RegistryObject<Block> MONITOR = block("monitor", () -> new Block(decor(9)));
+    public static final RegistryObject<Block> PIPE = block("conduit", () -> new Block(decor(5)));
+    public static final RegistryObject<Block> TRANSIT = block("transit_pad", () -> new Machines.Transit(decor(10)));
+    public static final RegistryObject<Block> BOUGH = block("timeline_bough", () -> new Block(decor(15)));
+    public static final RegistryObject<Block> VERDANT_ORE = block("verdant_bloom_ore", () -> new Block(decor(6).requiresCorrectToolForDrops()));
+    public static final RegistryObject<Block> ASHEN_ORE = block("ember_iron_ore", () -> new Block(decor(6).requiresCorrectToolForDrops()));
+    public static final RegistryObject<Block> FROST_ORE = block("rime_crystal_ore", () -> new Block(decor(6).requiresCorrectToolForDrops()));
+    public static final RegistryObject<Block> MONOLITH = block("first_monolith", () -> new Block(decor(12)));
 
-    public static final Block HQ_PANEL = block("hq_panel", Block::new, decor(0));
-    public static final Block HQ_FLOOR = block("hq_floor", Block::new, decor(0));
-    public static final Block HQ_TRIM = block("hq_trim", Block::new, decor(0));
-    public static final Block HQ_LAMP = block("hq_lamp", Block::new, decor(15));
-    public static final Block MONITOR = block("monitor", Block::new, decor(9));
+    public static final RegistryObject<Item> RAW_ANTIMATTER = simple("raw_antimatter");
+    public static final RegistryObject<Item> ANTIMATTER_CELL = simple("antimatter_cell");
+    public static final RegistryObject<Item> SALVAGE_CORE = simple("salvage_core");
+    public static final RegistryObject<Item> VARIANT_TOKEN = simple("variant_token");
+    public static final RegistryObject<Item> VERDANT_BLOOM = simple("verdant_bloom");
+    public static final RegistryObject<Item> EMBER_IRON = simple("ember_iron");
+    public static final RegistryObject<Item> RIME_CRYSTAL = simple("rime_crystal");
+    public static final RegistryObject<Item> WORLD_HEART = item("world_heart", () -> new Item(one().fireResistant()));
+    public static final RegistryObject<Item> DETONATOR = item("detonator", () -> new Gadgets.Detonator(one()));
+    public static final RegistryObject<Item> TEMPAD = item("temporal_pad", () -> new Gadgets.TemPad(one(), false));
+    public static final RegistryObject<Item> SALVAGE_PAD = item("salvage_pad", () -> new Gadgets.TemPad(one(), true));
+    public static final RegistryObject<Item> BATON = item("prune_baton", () -> new Gadgets.Baton(new Item.Properties().durability(128)));
+    public static final RegistryObject<Item> SHIP_KIT = item("ship_kit", () -> new Gadgets.ShipKit(one()));
+    public static final RegistryObject<Item> BADGE = item("officer_badge", () -> new Gadgets.Badge(one()));
+    public static final RegistryObject<Item> RESET_CHARGE = item("reset_charge", () -> new Gadgets.ResetCharge(new Item.Properties().stacksTo(16)));
+    public static final RegistryObject<Item> SCANNER = item("temporal_scanner", () -> new Gadgets.Scanner(one()));
+    public static final RegistryObject<Item> HELMET = armor("variance_cap", ArmorItem.Type.HELMET);
+    public static final RegistryObject<Item> CHEST = armor("variance_jacket", ArmorItem.Type.CHESTPLATE);
+    public static final RegistryObject<Item> LEGS = armor("variance_trousers", ArmorItem.Type.LEGGINGS);
+    public static final RegistryObject<Item> BOOTS = armor("variance_boots", ArmorItem.Type.BOOTS);
 
-    public static final Item BATON = item("prune_baton", BatonItem::new, new Item.Properties().durability(128));
-    public static final Item SALVAGE_CORE = item("salvage_core", Item::new, new Item.Properties());
-    public static final Item PAD = item("variance_pad", p -> new PadItem(p, false), new Item.Properties().stacksTo(1));
-    public static final Item SALVAGE_PAD = item("salvage_pad", p -> new PadItem(p, true), new Item.Properties().stacksTo(1));
-
-    public static final EntityType<AgentEntity> AGENT = entity("agent",
+    public static final RegistryObject<EntityType<AgentEntity>> AGENT = entity("agent",
             EntityType.Builder.of(AgentEntity::new, MobCategory.MONSTER).sized(0.6f, 1.95f));
-    public static final EntityType<MawEntity> MAW = entity("null_maw",
-            EntityType.Builder.of(MawEntity::new, MobCategory.MONSTER).sized(3f, 3f).clientTrackingRange(10));
-
-    public static final Block TIMELINE_BOUGH = block("timeline_bough", Block::new, decor(15));
-    public static final Block KEEPER_STATUE = block("keeper_statue", StatueBlock::new,
-            BlockBehaviour.Properties.of().strength(-1f, 3600000f).noOcclusion().sound(SoundType.WOOD));
-    public static final Item WORLD_HEART = item("world_heart", Item::new, new Item.Properties().stacksTo(1).fireResistant());
-    public static final Item VARIANT_TOKEN = item("variant_token", Item::new, new Item.Properties());
-    public static final Item SHIP_KIT = item("ship_kit", Gadgets.ShipKit::new, new Item.Properties().stacksTo(1));
-    public static final Item CHRONO_DIAL = item("chrono_dial", Gadgets.ChronoDial::new, new Item.Properties().stacksTo(1));
-    public static final Item BADGE = item("officer_badge", Gadgets.Badge::new, new Item.Properties().stacksTo(1));
-    public static final Item RESET_CHARGE = item("reset_charge", Gadgets.ResetCharge::new, new Item.Properties().stacksTo(16));
-    public static final Item SCANNER = item("temporal_scanner", Gadgets.Scanner::new, new Item.Properties().stacksTo(1));
-
-    public static final EntityType<ShipEntity> SHIP = entity("ship",
-            EntityType.Builder.of(ShipEntity::new, MobCategory.MISC).sized(2.5f, 1f).clientTrackingRange(10));
-    public static final EntityType<VariantEntity> VARIANT = entity("variant",
+    public static final RegistryObject<EntityType<VariantEntity>> VARIANT = entity("variant",
             EntityType.Builder.of(VariantEntity::new, MobCategory.MONSTER).sized(0.6f, 1.95f));
-    public static final EntityType<KeeperEntity> KEEPER = entity("keeper",
+    public static final RegistryObject<EntityType<KeeperEntity>> KEEPER = entity("keeper",
             EntityType.Builder.of(KeeperEntity::new, MobCategory.MISC).sized(0.6f, 1.95f));
+    public static final RegistryObject<EntityType<MawEntity>> MAW = entity("null_maw",
+            EntityType.Builder.of(MawEntity::new, MobCategory.MONSTER).sized(3f, 3f).clientTrackingRange(10));
+    public static final RegistryObject<EntityType<ShipEntity>> SHIP = entity("ship",
+            EntityType.Builder.of(ShipEntity::new, MobCategory.MISC).sized(2.5f, 1f).clientTrackingRange(10));
+    public static final RegistryObject<EntityType<PortalEntity>> PORTAL = entity("time_portal",
+            EntityType.Builder.<PortalEntity>of(PortalEntity::new, MobCategory.MISC).sized(1.6f, 2.8f).updateInterval(2));
+    public static final RegistryObject<EntityType<BeamEntity>> BEAM = entity("energy_beam",
+            EntityType.Builder.<BeamEntity>of(BeamEntity::new, MobCategory.MISC).sized(1f, 1f).clientTrackingRange(16));
 
-    public static final Item RAW_ANTIMATTER = item("raw_antimatter", Item::new, new Item.Properties());
-    public static final Item ANTIMATTER_CELL = item("antimatter_cell", Item::new, new Item.Properties().stacksTo(16));
-    public static final Item DETONATOR = item("detonator", DetonatorItem::new, new Item.Properties().stacksTo(1));
-    public static final Item JUMPER = item("rift_jumper", JumperItem::new, new Item.Properties().stacksTo(1));
+    public static final RegistryObject<BlockEntityType<Machines.RefineryEntity>> REFINERY_BE = BLOCK_ENTITIES.register(
+            "antimatter_refinery", () -> BlockEntityType.Builder.of(Machines.RefineryEntity::new, REFINERY.get()).build(null));
 
-    public static final SoundEvent ALARM_SOUND = sound("alarm");
-    public static final SoundEvent RUMBLE_SOUND = sound("rumble");
-    public static final SoundEvent JUMP_SOUND = sound("jump");
-    public static final SoundEvent CHARGE_SOUND = sound("charge");
-    public static final SoundEvent FIRE_SOUND = sound("cannon_fire");
-    public static final SoundEvent COLLAPSE_SOUND = sound("collapse");
+    public static final RegistryObject<SoundEvent> ALARM = sound("alarm");
+    public static final RegistryObject<SoundEvent> RUMBLE = sound("rumble");
+    public static final RegistryObject<SoundEvent> JUMP = sound("jump");
+    public static final RegistryObject<SoundEvent> CHARGE = sound("charge");
+    public static final RegistryObject<SoundEvent> FIRE = sound("cannon_fire");
+    public static final RegistryObject<SoundEvent> COLLAPSE = sound("collapse");
+    public static final List<RegistryObject<SoundEvent>> AMBIENT = List.of(sound("ambient_headquarters"),
+            sound("ambient_hollow"), sound("ambient_space"), sound("ambient_times_end"));
+
+    static {
+        feature("headquarters", HqFeature::new);
+        feature("ruins", RuinFeature::new);
+        feature("space", SpaceFeature::new);
+        feature("times_end", TimesEndFeature::new);
+        feature("outpost", OutpostFeature::new);
+    }
+
+    public IncursionMod() {
+        IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        TABS.register("main", () -> CreativeModeTab.builder()
+                .title(Component.translatable("itemGroup.incursion"))
+                .icon(() -> new ItemStack(BOMB.get()))
+                .displayItems((params, out) -> TAB_ITEMS.forEach(i -> out.accept(i.get())))
+                .build());
+        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, ENTITIES, SOUNDS, FEATURES, BLOCK_ENTITIES, TABS)) {
+            r.register(bus);
+        }
+        bus.addListener(this::attributes);
+        Config.load();
+        Net.register();
+        MinecraftForge.EVENT_BUS.addListener(this::serverTick);
+        MinecraftForge.EVENT_BUS.addListener(this::death);
+        MinecraftForge.EVENT_BUS.addListener(this::broke);
+        MinecraftForge.EVENT_BUS.addListener(this::commands);
+    }
+
+    public static ResourceLocation id(String path) {
+        return new ResourceLocation(ID, path);
+    }
 
     private static BlockBehaviour.Properties decor(int light) {
         return BlockBehaviour.Properties.of().strength(3f, 9f).lightLevel(s -> light).sound(SoundType.METAL);
     }
 
-    private static <T extends Entity> EntityType<T> entity(String name, EntityType.Builder<T> builder) {
-        ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(name));
-        return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, builder.build(key));
+    private static Item.Properties one() {
+        return new Item.Properties().stacksTo(1);
     }
 
-    public static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    private static RegistryObject<Item> item(String name, Supplier<Item> supplier) {
+        RegistryObject<Item> r = ITEMS.register(name, supplier);
+        TAB_ITEMS.add(r);
+        return r;
     }
 
-    private static Item item(String name, Function<Item.Properties, Item> factory, Item.Properties properties) {
-        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
-        Item item = Registry.register(BuiltInRegistries.ITEM, key, factory.apply(properties.setId(key)));
-        TAB_ITEMS.add(item);
-        return item;
+    private static RegistryObject<Item> simple(String name) {
+        return item(name, () -> new Item(new Item.Properties()));
     }
 
-    private static Block block(String name, Function<BlockBehaviour.Properties, Block> factory,
-                               BlockBehaviour.Properties properties) {
-        ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, id(name));
-        Block block = Registry.register(BuiltInRegistries.BLOCK, key, factory.apply(properties.setId(key)));
-        item(name, p -> new BlockItem(block, p), new Item.Properties().useBlockDescriptionPrefix());
-        return block;
+    private static RegistryObject<Item> armor(String name, ArmorItem.Type type) {
+        return item(name, () -> new ArmorItem(Gadgets.Uniform.INSTANCE, type, new Item.Properties()));
     }
 
-    private static SoundEvent sound(String name) {
-        return Registry.register(BuiltInRegistries.SOUND_EVENT, id(name),
-                SoundEvent.createVariableRangeEvent(id(name)));
+    private static RegistryObject<Block> block(String name, Supplier<Block> supplier) {
+        RegistryObject<Block> r = BLOCKS.register(name, supplier);
+        item(name, () -> new BlockItem(r.get(), new Item.Properties()));
+        return r;
     }
 
-    @Override
-    public void onInitialize() {
-        Config.load();
-        FabricDefaultAttributeRegistry.register(AGENT, AgentEntity.attributes());
-        FabricDefaultAttributeRegistry.register(MAW, MawEntity.attributes());
-        Registry.register(BuiltInRegistries.FEATURE, id("headquarters"), new HqFeature());
-        Registry.register(BuiltInRegistries.FEATURE, id("ruins"), new RuinFeature());
-        FabricDefaultAttributeRegistry.register(SHIP, net.minecraft.world.entity.Mob.createMobAttributes()
-                .add(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 60));
-        FabricDefaultAttributeRegistry.register(VARIANT, VariantEntity.attributes());
-        FabricDefaultAttributeRegistry.register(KEEPER, KeeperEntity.attributes());
-        Registry.register(BuiltInRegistries.FEATURE, id("space"), new SpaceFeature());
-        Registry.register(BuiltInRegistries.FEATURE, id("times_end"), new TimesEndFeature());
-        Registry.register(BuiltInRegistries.FEATURE, id("outpost"), new OutpostFeature());
-        BiomeModifications.addFeature(BiomeSelectors.foundInOverworld(), GenerationStep.Decoration.SURFACE_STRUCTURES,
-                ResourceKey.create(Registries.PLACED_FEATURE, id("outpost")));
-        ServerLivingEntityEvents.AFTER_DEATH.register(Nexus::onDeath);
-        ServerTickEvents.END_SERVER_TICK.register(Nexus::tick);
-        PayloadTypeRegistry.playS2C().register(SyncPayload.TYPE, SyncPayload.CODEC);
-        ServerTickEvents.END_SERVER_TICK.register(IncursionManager::tick);
-
-        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, id("main"), FabricItemGroup.builder()
-                .title(Component.translatable("itemGroup.incursion"))
-                .icon(() -> new ItemStack(BOMB))
-                .displayItems((params, out) -> TAB_ITEMS.forEach(out::accept))
-                .build());
-
-        BiomeModifications.addFeature(BiomeSelectors.foundInOverworld(), GenerationStep.Decoration.UNDERGROUND_ORES,
-                ResourceKey.create(Registries.PLACED_FEATURE, id("antimatter_ore")));
-
-        CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> dispatcher.register(
-                Commands.literal("incursion")
-                        .then(Commands.literal("status").executes(c -> status(c.getSource())))
-                        .then(Commands.literal("start")
-                                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                                .executes(c -> {
-                                    boolean ok = IncursionManager.start(c.getSource().getServer());
-                                    reply(c.getSource(), ok ? "Incursion started"
-                                            : "Cannot start: one is running, or nothing is left. Try /incursion reset");
-                                    return ok ? 1 : 0;
-                                }))
-                        .then(Commands.literal("skip")
-                                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                                .then(Commands.argument("minutes", IntegerArgumentType.integer(1))
-                                        .executes(c -> {
-                                            IncursionState s = IncursionState.get(c.getSource().getServer());
-                                            if (s.earth < 0) {
-                                                reply(c.getSource(), "No incursion running");
-                                                return 0;
-                                            }
-                                            int ticks = IntegerArgumentType.getInteger(c, "minutes") * 1200;
-                                            s.ticksLeft = Math.max(20, s.ticksLeft - ticks);
-                                            s.ticksLeft -= s.ticksLeft % 20;
-                                            s.setDirty();
-                                            return status(c.getSource());
-                                        })))
-                        .then(Commands.literal("reset")
-                                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                                .executes(c -> {
-                                    IncursionManager.reset(c.getSource().getServer());
-                                    reply(c.getSource(), "All universes restored");
-                                    return 1;
-                                }))));
+    private static <T extends net.minecraft.world.entity.Entity> RegistryObject<EntityType<T>> entity(String name, EntityType.Builder<T> builder) {
+        return ENTITIES.register(name, () -> builder.build(name));
     }
 
-    private static int status(CommandSourceStack source) {
-        IncursionState s = IncursionState.get(source.getServer());
-        reply(source, s.earth < 0
-                ? (s.primeLost ? "Earth Prime was lost" : "No incursion")
-                : Earths.ALL.get(s.earth).title() + " collides in " + IncursionManager.clock(s.ticksLeft));
-        return 1;
+    private static RegistryObject<SoundEvent> sound(String name) {
+        return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(id(name)));
     }
 
-    private static void reply(CommandSourceStack source, String text) {
-        source.sendSuccess(() -> Component.literal(text), false);
+    private static void feature(String name, Supplier<Feature<NoneFeatureConfiguration>> supplier) {
+        FEATURES.register(name, supplier);
+    }
+
+    private void attributes(EntityAttributeCreationEvent event) {
+        event.put(AGENT.get(), AgentEntity.attributes().build());
+        event.put(VARIANT.get(), VariantEntity.attributes().build());
+        event.put(KEEPER.get(), KeeperEntity.attributes().build());
+        event.put(MAW.get(), MawEntity.attributes().build());
+        event.put(SHIP.get(), Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 60).build());
+    }
+
+    private void serverTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            IncursionManager.tick(event.getServer());
+            Nexus.tick(event.getServer());
+        }
+    }
+
+    private void death(LivingDeathEvent event) {
+        Nexus.onDeath(event.getEntity(), event.getSource());
+    }
+
+    private void broke(BlockEvent.BreakEvent event) {
+        Nexus.onBreak(event.getPlayer(), event.getState());
+    }
+
+    private void commands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("incursion")
+                .then(Commands.literal("status").executes(c -> {
+                    c.getSource().sendSuccess(() -> Component.literal(IncursionManager.status(c.getSource().getServer())), false);
+                    return 1;
+                }))
+                .then(Commands.literal("start").requires(s -> s.hasPermission(2))
+                        .executes(c -> IncursionManager.start(c.getSource().getServer()) ? 1 : 0))
+                .then(Commands.literal("skip").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("minutes", IntegerArgumentType.integer(1)).executes(c -> {
+                            IncursionManager.skip(c.getSource().getServer(), IntegerArgumentType.getInteger(c, "minutes"));
+                            return 1;
+                        })))
+                .then(Commands.literal("reset").requires(s -> s.hasPermission(2)).executes(c -> {
+                    IncursionManager.reset(c.getSource().getServer());
+                    return 1;
+                })));
     }
 }

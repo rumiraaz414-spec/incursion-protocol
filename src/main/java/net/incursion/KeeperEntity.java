@@ -34,7 +34,7 @@ public class KeeperEntity extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (!level().isClientSide()) {
+        if (!level().isClientSide) {
             player.displayClientMessage(Component.literal("\"I ran once. Now I hold them all.\""), true);
         }
         return InteractionResult.SUCCESS;
@@ -44,7 +44,7 @@ public class KeeperEntity extends PathfinderMob {
     public void die(DamageSource source) {
         super.die(source);
         if (level() instanceof ServerLevel level) {
-            level.setBlockAndUpdate(blockPosition(), IncursionMod.KEEPER_STATUE.defaultBlockState());
+            level.setBlockAndUpdate(blockPosition(), IncursionMod.STATUE.get().defaultBlockState());
             IncursionState s = IncursionState.get(level.getServer());
             s.heartless = true;
             s.idleTicks = 0;

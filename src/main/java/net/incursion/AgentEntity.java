@@ -1,6 +1,5 @@
 package net.incursion;
 
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -40,12 +39,12 @@ public class AgentEntity extends Monster {
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8f));
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
-                (target, level) -> target instanceof ServerPlayer p && Nexus.isWanted(p)));
+                target -> target instanceof ServerPlayer p && Nexus.isWanted(p)));
     }
 
     @Override
-    public boolean doHurtTarget(ServerLevel level, Entity target) {
-        boolean hit = super.doHurtTarget(level, target);
+    public boolean doHurtTarget(Entity target) {
+        boolean hit = super.doHurtTarget(target);
         if (hit && target instanceof ServerPlayer p && p.getHealth() < p.getMaxHealth() * 0.5f && Nexus.isWanted(p)) {
             Nexus.capture(p);
             setTarget((LivingEntity) null);

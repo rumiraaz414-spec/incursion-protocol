@@ -8,18 +8,19 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.2.1'
-      - name: Make textures and sounds
+          gradle-version: '8.8'
+      - name: Make textures, sounds and music
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-pil python3-numpy
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-pil python3-numpy xvfb libgl1-mesa-dri
           /usr/bin/python3 tools/gen_assets.py
       - name: Build
         run: |
@@ -29,14 +30,33 @@ jobs:
         with:
           name: incursion-protocol-jar
           path: build/libs/*.jar
-      - name: Save the build log to the build-log branch
+      - name: Start a real server and test the mod
+        if: success()
+        run: |
+          mkdir -p run/config && echo eula=true > run/eula.txt
+          printf 'online-mode=false\nlevel-name=world\nmax-tick-time=-1\n' > run/server.properties
+          INCURSION_SMOKE=1 timeout 900 gradle runServer > server.log 2>&1 || true
+      - name: Start the game and take screenshots
+        if: success()
+        continue-on-error: true
+        run: |
+          mkdir -p run/saves && cp -r run/world run/saves/shots
+          printf 'earlyWindowControl=false\n' > run/config/fml.toml
+          printf 'pauseOnLostFocus:false\nrenderDistance:8\ntutorialStep:none\nonboardAccessibility:false\nguiScale:2\n' > run/options.txt
+          INCURSION_SHOTS=1 timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" gradle runClient > client.log 2>&1 || true
+      - name: Save logs and screenshots to the build-log branch
         if: always()
         run: |
-          cp build.log /tmp/build.log
+          mkdir -p /tmp/out/shots
+          cp build.log /tmp/out/ || true
+          cp server.log client.log /tmp/out/ || true
+          cp run/screenshots/*.png /tmp/out/shots/ || true
+          ls -l build/libs > /tmp/out/jar.txt || true
           git config user.name build-bot
           git config user.email build-bot@users.noreply.github.com
-          git checkout -B build-log
-          cp /tmp/build.log build.log
-          git add -f build.log
-          git commit -m "Build ${{ job.status }} for ${{ github.sha }}"
+          git checkout --orphan build-log
+          git rm -rfq .
+          cp -r /tmp/out/. .
+          git add -f *.log *.txt shots 2>/dev/null || git add -f build.log
+          git commit -qm "Build ${{ job.status }} for ${{ github.sha }}"
           git push -f origin build-log

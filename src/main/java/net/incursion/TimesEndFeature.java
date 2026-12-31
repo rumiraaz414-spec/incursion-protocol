@@ -2,7 +2,6 @@ package net.incursion;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -35,15 +34,15 @@ public class TimesEndFeature extends Feature<NoneFeatureConfiguration> {
             for (int z = o.getZ(); z < o.getZ() + 16; z++) {
                 citadel(level, o, x, z);
                 if (Math.abs(x) <= 2 && z > 30 && z < TREE_Z - 6) {
-                    set(level, o, x, FLOOR, z, Math.abs(x) == 2 ? IncursionMod.HQ_TRIM : Blocks.PURPUR_BLOCK);
-                    if (Math.abs(x) == 2 && z % 8 == 0) set(level, o, x, FLOOR + 1, z, IncursionMod.HQ_LAMP);
+                    set(level, o, x, FLOOR, z, Math.abs(x) == 2 ? IncursionMod.HQ_TRIM.get() : Blocks.PURPUR_BLOCK);
+                    if (Math.abs(x) == 2 && z % 8 == 0) set(level, o, x, FLOOR + 1, z, IncursionMod.HQ_LAMP.get());
                 }
                 trunk(level, o, x, z);
             }
         }
         branches(level, o);
         if (o.getX() == 0 && o.getZ() == TREE_Z) {
-            Entity keeper = IncursionMod.KEEPER.create(level.getLevel(), EntitySpawnReason.STRUCTURE);
+            Entity keeper = IncursionMod.KEEPER.get().create(level.getLevel());
             if (keeper != null) {
                 keeper.setPos(0.5, FLOOR + 1, TREE_Z + 0.5);
                 level.addFreshEntity(keeper);
@@ -66,7 +65,7 @@ public class TimesEndFeature extends Feature<NoneFeatureConfiguration> {
             int storey = h % 8;
             Block block = null;
             if (storey == 0) {
-                block = outer || inner ? IncursionMod.HQ_TRIM : Blocks.POLISHED_BLACKSTONE;
+                block = outer || inner ? IncursionMod.HQ_TRIM.get() : Blocks.POLISHED_BLACKSTONE;
             } else if (outer) {
                 block = storey >= 3 && storey <= 5 && Math.floorMod(x + z, 6) < 2
                         ? Blocks.PURPLE_STAINED_GLASS : Blocks.POLISHED_BLACKSTONE_BRICKS;
@@ -75,16 +74,16 @@ public class TimesEndFeature extends Feature<NoneFeatureConfiguration> {
                 block = Blocks.DEEPSLATE_TILES;
             } else if (Math.floorMod(x, 12) == 0 && Math.floorMod(z, 12) == 0) {
                 // furnish the middle of each room by floor: lab, control, archive, chamber
-                if (storey == 1) block = new Block[]{Blocks.BREWING_STAND, IncursionMod.MONITOR, Blocks.BOOKSHELF,
-                        Blocks.AMETHYST_BLOCK, IncursionMod.HQ_LAMP, IncursionMod.HQ_LAMP, IncursionMod.HQ_LAMP}[h / 8];
-                if (storey == 7) block = IncursionMod.HQ_LAMP;
+                if (storey == 1) block = new Block[]{Blocks.BREWING_STAND, IncursionMod.MONITOR.get(), Blocks.BOOKSHELF,
+                        Blocks.AMETHYST_BLOCK, IncursionMod.HQ_LAMP.get(), IncursionMod.HQ_LAMP.get(), IncursionMod.HQ_LAMP.get()}[h / 8];
+                if (storey == 7) block = IncursionMod.HQ_LAMP.get();
             }
             if (block != null) set(level, o, x, FLOOR + h, z, block);
         }
         // a stair well in one room
         for (int i = 0; i < 32; i++) {
             if (x >= 20 && x <= 21 && z == -16 + i % 8) {
-                set(level, o, x, FLOOR + i + 1, z, IncursionMod.HQ_TRIM);
+                set(level, o, x, FLOOR + i + 1, z, IncursionMod.HQ_TRIM.get());
                 for (int up = 2; up <= 4; up++) set(level, o, x, FLOOR + i + up, z, Blocks.AIR);
             }
         }
@@ -98,7 +97,7 @@ public class TimesEndFeature extends Feature<NoneFeatureConfiguration> {
             boolean chamber = y > FLOOR && y < FLOOR + 8 && (d < 6 || (Math.abs(x) <= 2 && z < TREE_Z));
             if (chamber) continue;
             boolean vein = Math.floorMod(x * 3 + z * 5 + y, 11) == 0;
-            set(level, o, x, y, z, y == FLOOR || vein ? IncursionMod.TIMELINE_BOUGH : Blocks.STRIPPED_DARK_OAK_WOOD);
+            set(level, o, x, y, z, y == FLOOR || vein ? IncursionMod.BOUGH.get() : Blocks.STRIPPED_DARK_OAK_WOOD);
         }
     }
 
@@ -118,7 +117,7 @@ public class TimesEndFeature extends Feature<NoneFeatureConfiguration> {
                         for (int dz = -r; dz <= r; dz++) {
                             if (dx * dx + dy * dy + dz * dz <= r * r) {
                                 set(level, o, (int) x + dx, (int) y + dy, (int) z + dz,
-                                        t > 0.4 ? IncursionMod.TIMELINE_BOUGH : Blocks.STRIPPED_DARK_OAK_WOOD);
+                                        t > 0.4 ? IncursionMod.BOUGH.get() : Blocks.STRIPPED_DARK_OAK_WOOD);
                             }
                         }
                     }

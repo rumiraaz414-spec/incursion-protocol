@@ -1,6 +1,6 @@
 package net.incursion;
 
-import net.fabricmc.loader.api.FabricLoader;
+import net.minecraftforge.fml.loading.FMLPaths;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -9,18 +9,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
-/** Settings stored in config/incursion.properties. */
+/** Settings in config/incursion.properties. */
 public final class Config {
     public static int countdownMinutes = 30;
     public static int cannonReadyAfterMinutes = 25;
-    /** Minutes of play between natural incursions. 0 turns them off. */
     public static int autoStartMinutes = 90;
-    public static boolean particles = true;
 
     private Config() {}
 
     public static void load() {
-        Path file = FabricLoader.getInstance().getConfigDir().resolve("incursion.properties");
+        Path file = FMLPaths.CONFIGDIR.get().resolve("incursion.properties");
         Properties p = new Properties();
         try {
             if (Files.exists(file)) {
@@ -29,25 +27,22 @@ public final class Config {
                 }
             }
             countdownMinutes = Math.max(1, number(p, "countdownMinutes", countdownMinutes));
-            cannonReadyAfterMinutes = Math.min(countdownMinutes - 1,
-                    Math.max(0, number(p, "cannonReadyAfterMinutes", cannonReadyAfterMinutes)));
+            cannonReadyAfterMinutes = Math.min(countdownMinutes - 1, Math.max(0, number(p, "cannonReadyAfterMinutes", cannonReadyAfterMinutes)));
             autoStartMinutes = Math.max(0, number(p, "autoStartMinutes", autoStartMinutes));
-            particles = Boolean.parseBoolean(p.getProperty("particles", "true"));
-            p.setProperty("countdownMinutes", Integer.toString(countdownMinutes));
-            p.setProperty("cannonReadyAfterMinutes", Integer.toString(cannonReadyAfterMinutes));
-            p.setProperty("autoStartMinutes", Integer.toString(autoStartMinutes));
-            p.setProperty("particles", Boolean.toString(particles));
+            p.setProperty("countdownMinutes", "" + countdownMinutes);
+            p.setProperty("cannonReadyAfterMinutes", "" + cannonReadyAfterMinutes);
+            p.setProperty("autoStartMinutes", "" + autoStartMinutes);
             try (Writer out = Files.newBufferedWriter(file)) {
                 p.store(out, "Incursion Protocol");
             }
-        } catch (IOException e) {
-            IncursionMod.LOGGER.warn("Could not read or write {}", file, e);
+        } catch (IOException ignored) {
+            // defaults stay in effect
         }
     }
 
     private static int number(Properties p, String key, int fallback) {
         try {
-            return Integer.parseInt(p.getProperty(key, Integer.toString(fallback)).trim());
+            return Integer.parseInt(p.getProperty(key, "" + fallback).trim());
         } catch (NumberFormatException e) {
             return fallback;
         }

@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -12,12 +11,12 @@ import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
-import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceLocation;
 
 /** The Hollow: rolling dunes littered with broken towers and wrecked ships. */
 public class RuinFeature extends Feature<NoneFeatureConfiguration> {
-    private static final ResourceKey<LootTable> WRECK =
-            ResourceKey.create(Registries.LOOT_TABLE, IncursionMod.id("chests/wreck"));
+    private static final ResourceLocation WRECK =
+            IncursionMod.id("chests/wreck");
 
     public RuinFeature() {
         super(NoneFeatureConfiguration.CODEC);
@@ -38,7 +37,7 @@ public class RuinFeature extends Feature<NoneFeatureConfiguration> {
         RandomSource random = context.random();
         int ox = context.origin().getX();
         int oz = context.origin().getZ();
-        int base = level.getMinY() + 4;
+        int base = level.getMinBuildHeight() + 4;
         for (int x = ox; x < ox + 16; x++) {
             for (int z = oz; z < oz + 16; z++) {
                 int top = dune(x, z);
@@ -57,7 +56,7 @@ public class RuinFeature extends Feature<NoneFeatureConfiguration> {
             wreck(level, random, ox + 1, y - 1, oz + 8);
         }
         if (random.nextInt(90) == 0) {
-            MawEntity maw = IncursionMod.MAW.create(level.getLevel(), EntitySpawnReason.STRUCTURE);
+            MawEntity maw = IncursionMod.MAW.get().create(level.getLevel());
             if (maw != null) {
                 maw.setPos(ox + 8, y + 10, oz + 8);
                 maw.setPersistenceRequired();

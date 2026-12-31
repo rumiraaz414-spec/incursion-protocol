@@ -1,6 +1,5 @@
 package net.incursion;
 
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -15,9 +14,6 @@ import net.minecraft.world.phys.Vec3;
 
 /** The Null Maw: a living storm that drifts through the Hollow and swallows what it finds. */
 public class MawEntity extends Monster {
-    private static final DustParticleOptions SMOKE = new DustParticleOptions(0x6A1FB0, 4f);
-    private static final DustParticleOptions SPARK = new DustParticleOptions(0xE08CFF, 1.5f);
-
     public MawEntity(EntityType<? extends MawEntity> type, Level level) {
         super(type, level);
         setNoGravity(true);
@@ -52,18 +48,18 @@ public class MawEntity extends Monster {
                 return;
             }
             if (to.length() < 5 && tickCount % 20 == 0) {
-                prey.hurtServer(level, level.damageSources().mobAttack(this), 8f);
+                prey.hurt(level.damageSources().mobAttack(this), 8f);
                 prey.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80));
             }
             if (tickCount % 120 == 0) {
-                Fx.sound(level, getX(), getY(), getZ(), IncursionMod.RUMBLE_SOUND, 3f, 0.6f);
+                Fx.sound(level, getX(), getY(), getZ(), IncursionMod.RUMBLE.get(), 3f, 0.6f);
             }
         }
         setDeltaMovement(motion);
         move(MoverType.SELF, motion);
-        if (Config.particles && tickCount % 3 == 0) {
-            level.sendParticles(SMOKE, getX(), getY() + 2, getZ(), 14, 2.2, 1.6, 2.2, 0);
-            level.sendParticles(SPARK, getX(), getY() + 2, getZ(), 6, 3, 2, 3, 0);
+        if (tickCount % 3 == 0) {
+            Fx.spawn(level, Fx.dust(0x6A1FB0, 4f), getX(), getY() + 2, getZ(), 18, 2.2, 0);
+            Fx.spawn(level, Fx.dust(0xE08CFF, 1.5f), getX(), getY() + 2, getZ(), 8, 3, 0);
         }
     }
 }
