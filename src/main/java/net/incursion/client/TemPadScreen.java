@@ -25,11 +25,11 @@ public class TemPadScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float partial) {
         renderBackground(g);
         int x = width / 2 - 140;
-        int y = height / 2 - 95;
+        int y = height / 2 - 106;
         long t = System.currentTimeMillis();
-        g.fill(x - 4, y - 4, x + 284, y + 194, 0xFF6B4A24);
-        g.fill(x, y, x + 280, y + 190, 0xEE071A16);
-        for (int i = (int) (t / 60 % 4); i < 190; i += 4) g.fill(x, y + i, x + 280, y + i + 1, 0x2238FFB0);
+        g.fill(x - 4, y - 4, x + 284, y + 216, 0xFF6B4A24);
+        g.fill(x, y, x + 280, y + 212, 0xEE071A16);
+        for (int i = (int) (t / 60 % 4); i < 212; i += 4) g.fill(x, y + i, x + 280, y + i + 1, 0x2238FFB0);
         g.drawString(font, "TEMPORAL PAD // SELECT TIMELINE", x + 10, y + 8, 0xFFFFB040);
         hovered = -1;
         for (int i = 0; i < Realms.DESTINATION_NAMES.length; i++) {

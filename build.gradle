@@ -14,6 +14,13 @@ minecraft {
             workingDirectory project.file('run')
             property 'forge.logging.console.level', 'info'
             mods { incursion { source sourceSets.main } }
+            if (System.getenv('INCURSION_SHOTS') != null) args '--quickPlaySingleplayer', 'shots'
+        }
+        server {
+            workingDirectory project.file('run')
+            args '--nogui'
+            property 'forge.logging.console.level', 'info'
+            mods { incursion { source sourceSets.main } }
         }
     }
 }

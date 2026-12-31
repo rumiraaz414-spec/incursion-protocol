@@ -51,6 +51,8 @@ public class KeeperEntity extends PathfinderMob {
             s.setDirty();
             level.getServer().getPlayerList().broadcastSystemMessage(
                     Component.literal("The timelines are dying. Return the World Heart to the statue."), false);
+            Story.cinematic(level.getServer(), "THE TREE WITHERS", "Return the World Heart to the statue", 0xFF2448);
+            Story.award(level.getServer(), "betrayer");
             discard();
         }
     }

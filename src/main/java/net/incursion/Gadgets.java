@@ -116,6 +116,8 @@ public final class Gadgets {
             for (int i = 0; i < Realms.DESTINATIONS.size(); i++) {
                 boolean ok = !Realms.DESTINATIONS.get(i).equals(p.level().dimension());
                 if (i >= 1 && i <= 3) ok &= !s.isDestroyed(i - 1);
+                if (i == 0) ok &= !s.primeLost || p.isCreative();
+                if (Realms.DESTINATIONS.get(i).equals(Realms.PATCHWORK)) ok &= s.patchwork || p.isCreative();
                 if (Realms.DESTINATIONS.get(i).equals(Realms.TIMES_END)) ok &= p.isCreative() || Nexus.rank(p) >= 1;
                 if (ok) mask |= 1 << i;
             }
@@ -158,18 +160,7 @@ public final class Gadgets {
 
         @Override
         public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-            if (!(target.level() instanceof ServerLevel level) || target.getMaxHealth() > 100) return true;
-            ServerLevel hollow = level.getServer().getLevel(Realms.HOLLOW);
-            if (hollow == null || level == hollow) return true;
-            Fx.spawn(level, Fx.dust(0xFF9A1F, 1.6f), target.getX(), target.getY() + 1, target.getZ(), 120, 0.4, 0);
-            Fx.sound(level, target.getX(), target.getY(), target.getZ(), IncursionMod.JUMP.get(), 1f, 1.8f);
-            hollow.getChunk(target.getBlockX() >> 4, target.getBlockZ() >> 4);
-            double y = hollow.getHeight(Heightmap.Types.MOTION_BLOCKING, target.getBlockX(), target.getBlockZ()) + 1;
-            if (target instanceof ServerPlayer p) {
-                Realms.travel(p, Realms.HOLLOW, p.getX(), y, p.getZ());
-            } else {
-                target.teleportTo(hollow, target.getX(), y, target.getZ(), Set.of(), target.getYRot(), 0);
-            }
+            if (!Effects.prune(target)) return true;
             stack.hurtAndBreak(1, attacker, a -> a.broadcastBreakEvent(InteractionHand.MAIN_HAND));
             return true;
         }
@@ -224,6 +215,7 @@ public final class Gadgets {
                         e -> !(e instanceof Player) && e.getMaxHealth() <= 40)) {
                     e.discard();
                 }
+                Timelines.prune(server, player.blockPosition(), 24, (ServerPlayer) player);
                 BeamEntity.spawn(server, player.getX(), player.getY() + 0.5, player.getZ(), BeamEntity.RESET);
                 Fx.sound(server, player.getX(), player.getY(), player.getZ(), IncursionMod.CHARGE.get(), 2f, 0.5f);
                 player.getItemInHand(hand).shrink(1);

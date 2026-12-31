@@ -47,6 +47,7 @@ public class IncursionMod {
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ID);
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, ID);
     private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(ForgeRegistries.FEATURES, ID);
+    static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, ID);
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, ID);
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
     private static final List<RegistryObject<Item>> TAB_ITEMS = new ArrayList<>();
@@ -84,7 +85,7 @@ public class IncursionMod {
     public static final RegistryObject<Item> VERDANT_BLOOM = simple("verdant_bloom");
     public static final RegistryObject<Item> EMBER_IRON = simple("ember_iron");
     public static final RegistryObject<Item> RIME_CRYSTAL = simple("rime_crystal");
-    public static final RegistryObject<Item> WORLD_HEART = item("world_heart", () -> new Item(one().fireResistant()));
+    public static final RegistryObject<Item> WORLD_HEART = item("world_heart", () -> new Arms.Heart(one().fireResistant()));
     public static final RegistryObject<Item> DETONATOR = item("detonator", () -> new Gadgets.Detonator(one()));
     public static final RegistryObject<Item> TEMPAD = item("temporal_pad", () -> new Gadgets.TemPad(one(), false));
     public static final RegistryObject<Item> SALVAGE_PAD = item("salvage_pad", () -> new Gadgets.TemPad(one(), true));
@@ -135,12 +136,13 @@ public class IncursionMod {
 
     public IncursionMod() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        Content.init();
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.incursion"))
                 .icon(() -> new ItemStack(BOMB.get()))
                 .displayItems((params, out) -> TAB_ITEMS.forEach(i -> out.accept(i.get())))
                 .build());
-        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, ENTITIES, SOUNDS, FEATURES, BLOCK_ENTITIES, TABS)) {
+        for (DeferredRegister<?> r : List.of(BLOCKS, ITEMS, ENTITIES, SOUNDS, FEATURES, BLOCK_ENTITIES, PARTICLES, TABS)) {
             r.register(bus);
         }
         bus.addListener(this::attributes);
@@ -150,6 +152,9 @@ public class IncursionMod {
         MinecraftForge.EVENT_BUS.addListener(this::death);
         MinecraftForge.EVENT_BUS.addListener(this::broke);
         MinecraftForge.EVENT_BUS.addListener(this::commands);
+        MinecraftForge.EVENT_BUS.addListener(this::living);
+        MinecraftForge.EVENT_BUS.addListener(this::arrived);
+        if (System.getenv("INCURSION_SMOKE") != null) MinecraftForge.EVENT_BUS.addListener(SmokeTest::run);
     }
 
     public static ResourceLocation id(String path) {
@@ -164,7 +169,7 @@ public class IncursionMod {
         return new Item.Properties().stacksTo(1);
     }
 
-    private static RegistryObject<Item> item(String name, Supplier<Item> supplier) {
+    static RegistryObject<Item> item(String name, Supplier<Item> supplier) {
         RegistryObject<Item> r = ITEMS.register(name, supplier);
         TAB_ITEMS.add(r);
         return r;
@@ -178,17 +183,17 @@ public class IncursionMod {
         return item(name, () -> new ArmorItem(Gadgets.Uniform.INSTANCE, type, new Item.Properties()));
     }
 
-    private static RegistryObject<Block> block(String name, Supplier<Block> supplier) {
+    static RegistryObject<Block> block(String name, Supplier<Block> supplier) {
         RegistryObject<Block> r = BLOCKS.register(name, supplier);
         item(name, () -> new BlockItem(r.get(), new Item.Properties()));
         return r;
     }
 
-    private static <T extends net.minecraft.world.entity.Entity> RegistryObject<EntityType<T>> entity(String name, EntityType.Builder<T> builder) {
+    static <T extends net.minecraft.world.entity.Entity> RegistryObject<EntityType<T>> entity(String name, EntityType.Builder<T> builder) {
         return ENTITIES.register(name, () -> builder.build(name));
     }
 
-    private static RegistryObject<SoundEvent> sound(String name) {
+    static RegistryObject<SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(id(name)));
     }
 
@@ -201,6 +206,7 @@ public class IncursionMod {
         event.put(VARIANT.get(), VariantEntity.attributes().build());
         event.put(KEEPER.get(), KeeperEntity.attributes().build());
         event.put(MAW.get(), MawEntity.attributes().build());
+        Content.BEASTS.forEach((kind, type) -> event.put(type.get(), Beast.attributes(kind).build()));
         event.put(SHIP.get(), Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 60).build());
     }
 
@@ -208,6 +214,9 @@ public class IncursionMod {
         if (event.phase == TickEvent.Phase.END) {
             IncursionManager.tick(event.getServer());
             Nexus.tick(event.getServer());
+            Timelines.tick(event.getServer());
+            Effects.record(event.getServer());
+            Spawner.tick(event.getServer());
         }
     }
 
@@ -217,6 +226,15 @@ public class IncursionMod {
 
     private void broke(BlockEvent.BreakEvent event) {
         Nexus.onBreak(event.getPlayer(), event.getState());
+        Timelines.onBreak(event.getPlayer(), event.getState(), event.getPos());
+    }
+
+    private void living(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event) {
+        Effects.stasisTick(event.getEntity());
+    }
+
+    private void arrived(net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) Story.arrived(p);
     }
 
     private void commands(RegisterCommandsEvent event) {
@@ -232,6 +250,15 @@ public class IncursionMod {
                             IncursionManager.skip(c.getSource().getServer(), IntegerArgumentType.getInteger(c, "minutes"));
                             return 1;
                         })))
+                .then(Commands.literal("branch").requires(s -> s.hasPermission(2)).executes(c -> {
+                    var p = c.getSource().getPlayerOrException();
+                    Timelines.force(p.serverLevel(), p.blockPosition(), "Command", p.getGameProfile().getName());
+                    return 1;
+                }))
+                .then(Commands.literal("timeline").executes(c -> {
+                    Timelines.open(c.getSource().getPlayerOrException());
+                    return 1;
+                }))
                 .then(Commands.literal("reset").requires(s -> s.hasPermission(2)).executes(c -> {
                     IncursionManager.reset(c.getSource().getServer());
                     return 1;

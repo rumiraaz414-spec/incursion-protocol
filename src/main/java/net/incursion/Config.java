@@ -14,6 +14,8 @@ public final class Config {
     public static int countdownMinutes = 30;
     public static int cannonReadyAfterMinutes = 25;
     public static int autoStartMinutes = 90;
+    public static int divergeMinutes = 10;
+    public static int branchesForIncursion = 3;
 
     private Config() {}
 
@@ -29,6 +31,10 @@ public final class Config {
             countdownMinutes = Math.max(1, number(p, "countdownMinutes", countdownMinutes));
             cannonReadyAfterMinutes = Math.min(countdownMinutes - 1, Math.max(0, number(p, "cannonReadyAfterMinutes", cannonReadyAfterMinutes)));
             autoStartMinutes = Math.max(0, number(p, "autoStartMinutes", autoStartMinutes));
+            divergeMinutes = Math.max(1, number(p, "divergeMinutes", divergeMinutes));
+            branchesForIncursion = Math.max(1, number(p, "branchesForIncursion", branchesForIncursion));
+            p.setProperty("divergeMinutes", "" + divergeMinutes);
+            p.setProperty("branchesForIncursion", "" + branchesForIncursion);
             p.setProperty("countdownMinutes", "" + countdownMinutes);
             p.setProperty("cannonReadyAfterMinutes", "" + cannonReadyAfterMinutes);
             p.setProperty("autoStartMinutes", "" + autoStartMinutes);

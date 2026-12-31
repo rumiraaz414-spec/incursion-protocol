@@ -95,9 +95,31 @@ public class Nexus extends SavedData {
                 + (rank < 3 ? ", next rank at " + NEEDED[rank + 1] : "");
     }
 
+    public static boolean isWanted(ServerPlayer p) {
+        return get(p.server).wanted.containsKey(p.getStringUUID());
+    }
+
+    /** Clears an open record. True if there was one. */
+    public static boolean pardon(ServerPlayer p) {
+        Nexus n = get(p.server);
+        boolean had = n.wanted.remove(p.getStringUUID()) != null;
+        if (had) n.setDirty();
+        return had;
+    }
+
+    public static String record(ServerPlayer p) {
+        Nexus n = get(p.server);
+        String id = p.getStringUUID();
+        return n.kills.getOrDefault(id, 0) + "/" + KILL_LIMIT + " incidents, " + n.arrests.getOrDefault(id, 0)
+                + " prior arrests, " + (n.wanted.containsKey(id) ? "WANTED" : "clear");
+    }
+
     public static void onDeath(LivingEntity victim, DamageSource source) {
         if (!(source.getEntity() instanceof ServerPlayer p) || victim instanceof AgentEntity || p.isCreative()) {
             return;
+        }
+        if (victim instanceof VariantEntity || victim instanceof Beast b && b.kind().variant) {
+            Timelines.create(p.serverLevel(), victim.blockPosition(), "A variant was erased", p);
         }
         Nexus n = get(p.server);
         String id = p.getStringUUID();
@@ -106,6 +128,11 @@ public class Nexus extends SavedData {
         n.setDirty();
         boolean history = victim.level().dimension().equals(Realms.PRIMORDIAL);
         // Field Agents and above are licensed to act in the present, never in the past.
+        if (history || boss || count >= KILL_LIMIT) {
+            Timelines.create(p.serverLevel(), victim.blockPosition(),
+                    history ? "History was rewritten" : boss ? "A titan fell too soon" : "Too many lives ended", p);
+            n.kills.put(id, 0);
+        }
         if ((history || boss || count >= KILL_LIMIT) && (history || rank(p) < 1) && !n.wanted.containsKey(id)) {
             n.wanted.put(id, 0);
             n.kills.put(id, 0);
@@ -121,6 +148,7 @@ public class Nexus extends SavedData {
             n.wanted.putIfAbsent(p.getStringUUID(), 0);
             n.setDirty();
             p.displayClientMessage(Component.literal("HISTORY ALTERED. Agents are coming."), false);
+            Timelines.create(p.serverLevel(), p.blockPosition(), "A monolith was broken", p);
         }
     }
 
@@ -150,7 +178,8 @@ public class Nexus extends SavedData {
             int z = p.getBlockZ() + level.random.nextInt(17) - 8;
             BlockPos pos = level.dimension().equals(Realms.HQ) ? p.blockPosition()
                     : new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-            AgentEntity agent = IncursionMod.AGENT.get().spawn(level, pos, MobSpawnType.EVENT);
+            net.minecraft.world.entity.Mob agent = i == 0 ? Content.BEASTS.get(BeastKind.HUNTER).get().spawn(level, pos, MobSpawnType.EVENT)
+                    : IncursionMod.AGENT.get().spawn(level, pos, MobSpawnType.EVENT);
             if (agent != null) {
                 agent.setTarget(p);
                 Fx.jump(level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
@@ -165,7 +194,7 @@ public class Nexus extends SavedData {
         int times = n.arrests.merge(id, 1, Integer::sum);
         n.wanted.remove(id);
         n.setDirty();
-        ServerLevel target = server.getLevel(times >= 2 ? HOLLOW : Realms.HQ);
+        ServerLevel target = server.getLevel(times >= 2 ? Realms.HOLLOW : Realms.HQ);
         if (target == null) {
             return;
         }

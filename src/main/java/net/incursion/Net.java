@@ -20,6 +20,11 @@ public final class Net {
     public record Travel(int destination) {}
     public record ShipKeys(int keys) {}
 
+    public record Line(int id, String cause, String who, String where, int age, int state) {}
+    public record Branches(java.util.List<Line> lines, int pruned, boolean open) {}
+    public record Act(int id, int action) {}
+    public record Cine(String title, String subtitle, int color) {}
+
     private Net() {}
 
     public static void register() {
@@ -48,6 +53,35 @@ public final class Net {
             });
             c.get().setPacketHandled(true);
         });
+        CH.registerMessage(5, Branches.class, (m, b) -> {
+            b.writeCollection(m.lines, (buf, l) -> {
+                buf.writeVarInt(l.id);
+                buf.writeUtf(l.cause);
+                buf.writeUtf(l.who);
+                buf.writeUtf(l.where);
+                buf.writeVarInt(l.age);
+                buf.writeVarInt(l.state);
+            });
+            b.writeVarInt(m.pruned);
+            b.writeBoolean(m.open);
+        }, b -> new Branches(b.readList(buf -> new Line(buf.readVarInt(), buf.readUtf(), buf.readUtf(), buf.readUtf(),
+                buf.readVarInt(), buf.readVarInt())), b.readVarInt(), b.readBoolean()),
+                (m, c) -> client(c, () -> ClientState.branches(m)));
+        CH.registerMessage(6, Act.class, (m, b) -> {
+            b.writeInt(m.id);
+            b.writeInt(m.action);
+        }, b -> new Act(b.readInt(), b.readInt()), (m, c) -> {
+            ServerPlayer p = c.get().getSender();
+            c.get().enqueueWork(() -> {
+                if (p != null) Timelines.act(p, m.id, m.action);
+            });
+            c.get().setPacketHandled(true);
+        });
+        CH.registerMessage(7, Cine.class, (m, b) -> {
+            b.writeUtf(m.title);
+            b.writeUtf(m.subtitle);
+            b.writeInt(m.color);
+        }, b -> new Cine(b.readUtf(), b.readUtf(), b.readInt()), (m, c) -> client(c, () -> ClientState.cinematic(m)));
     }
 
     private static void client(Supplier<NetworkEvent.Context> context, Runnable work) {
@@ -56,6 +90,7 @@ public final class Net {
     }
 
     public static void to(ServerPlayer player, Object message) {
+        if (player instanceof net.minecraftforge.common.util.FakePlayer) return;
         CH.send(PacketDistributor.PLAYER.with(() -> player), message);
     }
 

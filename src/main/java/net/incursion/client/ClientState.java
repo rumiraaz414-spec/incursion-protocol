@@ -3,11 +3,16 @@ package net.incursion.client;
 import net.incursion.Net;
 import net.minecraft.client.Minecraft;
 
-/** What the client knows about the incursion and any screen effects in progress. */
+import java.util.List;
+
+/** What the client knows about the incursion, the branches and any screen effects in progress. */
 public final class ClientState {
     static Net.Sync sync;
     static long flashStart;
     static int flashColor;
+    static Net.Branches branches;
+    static Net.Cine cine;
+    static long cineStart;
 
     private ClientState() {}
 
@@ -23,6 +28,26 @@ public final class ClientState {
 
     public static void openPad(int allowed) {
         Minecraft.getInstance().setScreen(new TemPadScreen(allowed));
+    }
+
+    public static void branches(Net.Branches next) {
+        branches = next;
+        if (next.open() && !(Minecraft.getInstance().screen instanceof TimelineScreen)) {
+            Minecraft.getInstance().setScreen(new TimelineScreen());
+        }
+    }
+
+    public static void cinematic(Net.Cine next) {
+        cine = next;
+        cineStart = System.currentTimeMillis();
+    }
+
+    static List<Net.Line> lines() {
+        return branches == null ? List.of() : branches.lines();
+    }
+
+    static int pruned() {
+        return branches == null ? 0 : branches.pruned();
     }
 
     static float severity() {

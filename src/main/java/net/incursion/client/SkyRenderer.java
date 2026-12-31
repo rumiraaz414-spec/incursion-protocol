@@ -22,6 +22,7 @@ final class SkyRenderer {
     private SkyRenderer() {}
 
     static void draw(PoseStack pose, float time) {
+        nebula(pose, time);
         float severity = ClientState.severity();
         var level = Minecraft.getInstance().level;
         if (severity < 0 || level == null) return;
@@ -66,6 +67,41 @@ final class SkyRenderer {
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+    }
+
+    /** Painted skies for the worlds that have no ordinary one. */
+    private static void nebula(PoseStack pose, float time) {
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        var dim = level.dimension();
+        String sky = dim.equals(Realms.SPACE) ? "space" : dim.equals(Realms.TIMES_END) ? "times_end"
+                : dim.equals(Realms.HOLLOW) ? "hollow" : dim.equals(Realms.BRANCH) ? "branch"
+                : dim.equals(Realms.PATCHWORK) ? "patchwork" : null;
+        if (sky == null) return;
+        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        RenderSystem.setShaderTexture(0, IncursionMod.id("textures/sky/" + sky + ".png"));
+        RenderSystem.disableCull();
+        RenderSystem.depthMask(false);
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        pose.pushPose();
+        pose.mulPose(Axis.ZP.rotationDegrees(12));
+        pose.mulPose(Axis.YP.rotationDegrees(time * 0.01f));
+        Matrix4f m = pose.last().pose();
+        BufferBuilder b = Tesselator.getInstance().getBuilder();
+        b.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        int lat = 24, lon = 48;
+        for (int i = 0; i < lat; i++) {
+            for (int j = 0; j < lon; j++) {
+                for (int[] q : new int[][]{{i, j}, {i + 1, j}, {i + 1, j + 1}, {i, j + 1}}) {
+                    Vector3f v = point(q[0], q[1], lat, lon).mul(100);
+                    b.vertex(m, v.x, v.y, v.z).uv((float) q[1] / lon, (float) q[0] / lat).endVertex();
+                }
+            }
+        }
+        Tesselator.getInstance().end();
+        pose.popPose();
+        RenderSystem.depthMask(true);
+        RenderSystem.enableCull();
     }
 
     private static Vector3f point(float i, float j, int lat, int lon) {

@@ -20,14 +20,17 @@ public final class Realms {
     public static final ResourceKey<Level> TIMES_END = key("times_end");
     public static final ResourceKey<Level> PRIMORDIAL = key("primordial");
 
+    public static final ResourceKey<Level> BRANCH = key("branch");
+    public static final ResourceKey<Level> PATCHWORK = key("patchwork");
+
     /** The alternate Earths that can collide with Earth Prime. */
     public static final List<ResourceKey<Level>> EARTHS = List.of(VERDANT, ASHEN, FROST);
     public static final String[] EARTH_NAMES = {"Verdant-204", "Ashen-731", "Frost-958"};
 
     /** TemPad destinations, in the order the screen lists them. */
-    public static final List<ResourceKey<Level>> DESTINATIONS = List.of(Level.OVERWORLD, VERDANT, ASHEN, FROST, PRIMORDIAL, HQ, TIMES_END);
+    public static final List<ResourceKey<Level>> DESTINATIONS = List.of(Level.OVERWORLD, VERDANT, ASHEN, FROST, PRIMORDIAL, HQ, TIMES_END, PATCHWORK);
     public static final String[] DESTINATION_NAMES = {"Earth Prime", "Verdant-204", "Ashen-731", "Frost-958",
-            "The Primordial Age", "Agency Headquarters", "The End of Time"};
+            "The Primordial Age", "Agency Headquarters", "The End of Time", "Patchwork World"};
 
     private Realms() {}
 

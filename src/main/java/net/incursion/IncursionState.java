@@ -12,6 +12,7 @@ public class IncursionState extends SavedData {
     public int destroyed;
     public boolean primeLost;
     public boolean heartless;
+    public boolean patchwork;
 
     public boolean isDestroyed(int i) {
         return (destroyed & 1 << i) != 0;
@@ -25,6 +26,7 @@ public class IncursionState extends SavedData {
         s.destroyed = tag.getInt("destroyed");
         s.primeLost = tag.getBoolean("primeLost");
         s.heartless = tag.getBoolean("heartless");
+        s.patchwork = tag.getBoolean("patchwork");
         return s;
     }
 
@@ -36,6 +38,7 @@ public class IncursionState extends SavedData {
         tag.putInt("destroyed", destroyed);
         tag.putBoolean("primeLost", primeLost);
         tag.putBoolean("heartless", heartless);
+        tag.putBoolean("patchwork", patchwork);
         return tag;
     }
 

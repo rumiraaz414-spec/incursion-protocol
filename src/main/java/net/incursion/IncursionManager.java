@@ -37,6 +37,7 @@ public final class IncursionManager {
         announce(server, "INCURSION", Realms.EARTH_NAMES[s.earth] + " is on a collision course");
         everywhere(server, IncursionMod.ALARM.get(), 1f);
         sync(server, s);
+        Story.cinematic(server, "INCURSION", Realms.EARTH_NAMES[s.earth] + " is on a collision course", 0xFF2448);
         return true;
     }
 
@@ -102,6 +103,7 @@ public final class IncursionManager {
         String title = Realms.EARTH_NAMES[s.earth];
         end(server, s);
         announce(server, "INCURSION REPELLED", title + " has been pushed clear");
+        Story.award(server, "repelled");
     }
 
     public static void annihilate(MinecraftServer server) {
@@ -118,6 +120,7 @@ public final class IncursionManager {
             Fx.cataclysm(p.serverLevel(), p.getX(), p.getY() + 30, p.getZ());
         }
         announce(server, "UNIVERSE DESTROYED", Realms.EARTH_NAMES[earth] + " is gone. Earth Prime stands.");
+        Story.award(server, "destroyer");
     }
 
     private static void collapse(MinecraftServer server, IncursionState s) {
@@ -126,19 +129,47 @@ public final class IncursionManager {
         s.primeLost = true;
         end(server, s);
         announce(server, "TOTAL COLLISION", "Both universes are lost");
+        // Earth Prime is gone. Whoever was caught in it wakes adrift and has to wander the other universes.
         for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) {
             ServerLevel level = p.serverLevel();
             if (level.dimension().equals(Level.OVERWORLD) || level.dimension().equals(Realms.EARTHS.get(earth))) {
                 Fx.cataclysm(level, p.getX(), p.getY(), p.getZ());
-                if (!p.isCreative() && !p.isSpectator()) p.hurt(level.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
+                if (!p.isCreative() && !p.isSpectator()) Realms.send(p, Realms.HOLLOW);
             }
         }
+        Story.cinematic(server, "TOTAL COLLISION", "You are adrift between universes", 0xFFFFFF);
+    }
+
+    /** Two universes crushed into one that survives both. */
+    public static boolean patchwork(MinecraftServer server) {
+        IncursionState s = IncursionState.get(server);
+        if (s.earth < 0 && Integer.bitCount(s.destroyed) < 2 && !s.primeLost) return false;
+        if (s.earth >= 0) s.destroyed |= 1 << s.earth;
+        s.patchwork = true;
+        end(server, s);
+        for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) Realms.send(p, Realms.PATCHWORK);
+        Story.cinematic(server, "PATCHWORK WORLD", "What was left of two universes, made one", 0xF0C75E);
+        Story.award(server, "patchwork");
+        return true;
+    }
+
+    /** Brings one lost universe back. */
+    public static boolean restore(MinecraftServer server) {
+        IncursionState s = IncursionState.get(server);
+        if (s.primeLost) s.primeLost = false;
+        else if (s.destroyed != 0) s.destroyed &= s.destroyed - 1;
+        else return false;
+        s.setDirty();
+        sync(server, s);
+        Story.cinematic(server, "A UNIVERSE RETURNS", "The World Heart remembers it", 0x3FE0C5);
+        return true;
     }
 
     public static void reset(MinecraftServer server) {
         IncursionState s = IncursionState.get(server);
         s.destroyed = 0;
         s.primeLost = false;
+        s.patchwork = false;
         end(server, s);
     }
 

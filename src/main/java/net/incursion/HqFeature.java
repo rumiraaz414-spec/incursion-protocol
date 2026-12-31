@@ -195,6 +195,8 @@ public class HqFeature extends Feature<NoneFeatureConfiguration> {
         for (int x = 6; x <= 9; x += 3) fill(x, y + 1, 8, x, y + 4, 8, IncursionMod.HQ_TRIM.get());
         set(5, y + 1, 10, IncursionMod.TERMINAL.get().defaultBlockState());
         set(5, y + 5, 8, Blocks.REDSTONE_LAMP.defaultBlockState());
+        set(7, y + 1, 8, Content.block("checkpoint_gate").defaultBlockState());
+        set(8, y + 1, 8, Content.block("checkpoint_gate").defaultBlockState());
     }
 
     private void interrogation(int y) {
@@ -203,7 +205,7 @@ public class HqFeature extends Feature<NoneFeatureConfiguration> {
         fill(7, y + 1, 4, 8, y + 3, 4, Blocks.AIR);
         fill(4, y + 2, 6, 4, y + 3, 9, Blocks.TINTED_GLASS);
         fill(7, y + 1, 7, 8, y + 1, 7, Blocks.SMOOTH_STONE_SLAB);
-        set(7, y + 1, 9, Blocks.DARK_OAK_STAIRS.defaultBlockState());
+        set(7, y + 1, 9, Content.block("interrogation_chair").defaultBlockState());
         set(8, y + 4, 8, Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING, true));
     }
 
@@ -219,6 +221,7 @@ public class HqFeature extends Feature<NoneFeatureConfiguration> {
         fill(4, y + 1, 7, 11, y + 1, 7, IncursionMod.HQ_TRIM.get());
         for (int x = 4; x <= 11; x += 2) set(x, y + 2, 7, IncursionMod.TERMINAL.get().defaultBlockState());
         fill(4, y + 2, 2, 11, y + 4, 2, IncursionMod.MONITOR.get());
+        set(7, y + 1, 10, Content.block("timeline_console").defaultBlockState());
     }
 
     private void transit(int y) {

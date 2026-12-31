@@ -263,6 +263,8 @@ public final class Machines {
                 IncursionState.get(server.getServer()).heartless = false;
                 IncursionManager.reset(server.getServer());
                 Fx.cataclysm(server, pos.getX(), pos.getY(), pos.getZ());
+                Story.cinematic(server.getServer(), "THE KEEPER WAKES", "Every timeline is restored", 0x3FE0C5);
+                Story.award(server.getServer(), "restored");
                 server.getServer().getPlayerList().broadcastSystemMessage(
                         Component.literal("The Keeper wakes. Every timeline is restored, and he trusts you."), false);
             }
