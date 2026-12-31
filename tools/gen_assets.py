@@ -1635,7 +1635,7 @@ for n, (settings, biomes) in EARTHS.items():
        'biome_source': {'type': 'minecraft:checkerboard', 'scale': 3, 'biomes': ['minecraft:' + b for b in biomes]}}})
 
 
-def void_world(dimension, module, feature, sky, fog, ambient, fixed, effects='minecraft:the_end'):
+def void_world(dimension, module, feature, sky, fog, ambient, fixed, effects='minecraft:the_end', floor=False):
     configured(module, 'incursion:' + feature, {})
     js(f'{D}/worldgen/placed_feature/{module}.json', {'feature': rid(module), 'placement': []})
     js(f'{D}/worldgen/biome/{dimension}.json', {'has_precipitation': False, 'temperature': 0.8, 'downfall': 0.0,
@@ -1644,11 +1644,11 @@ def void_world(dimension, module, feature, sky, fog, ambient, fixed, effects='mi
     dim_type(dimension, ambient, True, fixed, effects)
     js(f'{D}/dimension/{dimension}.json', {'type': rid(dimension), 'generator': {'type': 'minecraft:flat', 'settings': {
         'biome': rid(dimension), 'features': True, 'lakes': False, 'structure_overrides': [],
-        'layers': [{'block': 'minecraft:bedrock', 'height': 1}]}}})
+        'layers': [{'block': 'minecraft:bedrock', 'height': 1}] if floor else []}}})
 
 
 void_world('headquarters', 'hq_module', 'headquarters', 0x2a1c12, 0x3a2a1c, .45, 6000, 'minecraft:overworld')
-void_world('hollow', 'hollow_ruins', 'ruins', 0x5b4a68, 0x6b5468, .25, 12800)
+void_world('hollow', 'hollow_ruins', 'ruins', 0x5b4a68, 0x6b5468, .25, 12800, floor=True)
 void_world('space', 'space_module', 'space', 0x000008, 0x04020c, .35, 18000)
 void_world('times_end', 'end_module', 'times_end', 0x12062e, 0x1a0c3a, .4, 18000)
 

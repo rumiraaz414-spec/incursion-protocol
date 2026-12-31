@@ -57,8 +57,10 @@ public final class ShotTest {
 
     private static void plan() {
         cmd("gamemode creative @p", "gamerule doMobSpawning false", "gamerule doDaylightCycle false", "time set 6000",
-                "weather clear", "incursion reset", "fill -14 100 -4 14 100 16 incursion:citadel_tiles", "tp @p 0 102 -1 0 5");
-        lineup("mobs_agency", "hunter", "enforcer", "judge", "clerk", "agent", "variant", "keeper");
+                "weather clear", "incursion reset", "tp @p 0 104 -1 0 5");
+        STEPS.add(new Pause(200));
+        cmd("fill -14 100 -4 14 100 16 incursion:citadel_tiles", "tp @p 0 102 -1 0 5");
+        lineup("mobs_agency", "hunter", "enforcer", "judge", "clerk", "agent", "variant");
         lineup("mobs_wild", "primal_raptor", "temporal_hound", "brontoth", "scavenger", "revenant", "rift_stalker");
         lineup("mobs_strange", "void_wraith", "surveillance_drone", "anomaly", "chrono_golem", "citadel_warden");
         cmd("kill @e[type=!player]");
@@ -81,11 +83,12 @@ public final class ShotTest {
         cmd("incursion reset");
         world("incursion:headquarters", "8.5 66 12.5", "180 5", "headquarters");
         world("incursion:hollow", "8 -35 8", "45 10", "hollow");
-        world("incursion:space", "90 130 -120", "35 5", "space");
+        world("incursion:space", "55 112 -75", "36 6", "space");
         world("incursion:times_end", "0.5 90 18", "0 -10", "times_end");
-        world("incursion:verdant_204", "0 140 0", "30 25", "verdant");
-        world("incursion:branch", "8192 150 0", "30 25", "branch");
-        world("incursion:primordial", "0 130 0", "30 25", "primordial");
+        world("incursion:verdant_204", "0 230 0", "30 35", "verdant");
+        world("incursion:branch", "8192 230 0", "30 35", "branch");
+        world("incursion:primordial", "0 200 0", "30 35", "primordial");
+        world("incursion:times_end", "0.5 120 -50", "0 8", "times_end_outside");
         STEPS.add("pad");
         shot("travel_screen", 40);
     }
@@ -111,6 +114,10 @@ public final class ShotTest {
             mc.options.hideGui = false;
             mc.options.pauseOnLostFocus = false;
             plan();
+        }
+        if (mc.player.getAbilities().mayfly && !mc.player.getAbilities().flying) {
+            mc.player.getAbilities().flying = true;
+            mc.player.onUpdateAbilities();
         }
         if (--wait > 0) return;
         Object step = STEPS.poll();
