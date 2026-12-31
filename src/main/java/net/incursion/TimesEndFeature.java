@@ -48,6 +48,14 @@ public class TimesEndFeature extends Feature<NoneFeatureConfiguration> {
                 level.addFreshEntity(keeper);
             }
         }
+        // the Citadel Warden guards the walk between the citadel and the tree
+        if (o.getX() == 0 && o.getZ() == 32) {
+            Entity warden = Content.BEASTS.get(BeastKind.CITADEL_WARDEN).get().create(level.getLevel());
+            if (warden != null) {
+                warden.setPos(0.5, FLOOR + 1, 38.5);
+                level.addFreshEntity(warden);
+            }
+        }
         return true;
     }
 

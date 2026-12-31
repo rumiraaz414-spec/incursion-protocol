@@ -173,6 +173,11 @@ public class Nexus extends SavedData {
 
     private static void squad(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
+        // repeat offenders get a Judge as well
+        if (get(p.server).arrests.getOrDefault(p.getStringUUID(), 0) > 0
+                && level.getEntitiesOfClass(Beast.class, p.getBoundingBox().inflate(64), b -> b.kind() == BeastKind.JUDGE).isEmpty()) {
+            Content.BEASTS.get(BeastKind.JUDGE).get().spawn(level, p.blockPosition().offset(6, 0, 6), MobSpawnType.EVENT);
+        }
         for (int i = 0; i < 3; i++) {
             int x = p.getBlockX() + level.random.nextInt(17) - 8;
             int z = p.getBlockZ() + level.random.nextInt(17) - 8;
